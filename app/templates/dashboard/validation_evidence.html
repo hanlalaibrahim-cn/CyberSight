@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+{% block title %}Controlled Lab Validation &amp; Evidence — CyberSight Security Console{% endblock %}
+{% block page_title %}Controlled Lab Validation &amp; Evidence{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Validation &amp; Evidence</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3.evidence') }}" class="btn btn-secondary btn-sm">
+  Evidence Repository
+</a>
+<a href="{{ url_for('stage3.attack_paths') }}" class="btn btn-primary btn-sm">
+  Attack Paths
+</a>
+{% endblock %}
+
+{% block content %}
+{% if message %}
+<div class="alert alert-success" style="margin-bottom: 16px;">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-error" style="margin-bottom: 16px;">{{ error }}</div>
+{% endif %}
+
+<!-- Safety Scope Banner -->
+<div class="card" style="border-left: 4px solid var(--severity-low); margin-bottom: 24px;">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+    <div>
+      <h2 class="card-title" style="color:var(--severity-low); margin:0;">Authorized Lab Scope &amp; Safety Controls</h2>
+      <p class="card-desc">Safety-enforced, auditable manual validation in authorized isolated test environment</p>
+    </div>
+    <span class="badge badge-success">Scope Enforced</span>
+  </div>
+
+  <div style="margin-top: 12px; font-size: 0.85rem; color: var(--text-primary); line-height: 1.5;">
+    <strong>Authorized Lab Scope Targets:</strong>
+    <span class="mono" style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:2px 8px; border-radius:var(--radius-xs); margin-left:4px; color:var(--accent-primary);">192.168.56.10 (KINGSLANDING)</span>
+    <span class="mono" style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:2px 8px; border-radius:var(--radius-xs); margin-left:4px; color:var(--accent-primary);">kingslanding.sevenkingdoms.local</span>
+  </div>
+
+  <div class="alert alert-info" style="margin-top: 14px; margin-bottom: 0; font-size: 0.82rem;">
+    <svg class="alert-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+    <div>
+      <strong>Safety Guardrails:</strong> Automatic destructive actions are disabled. All test activities are analyst-initiated and recorded with concrete evidence artifacts. Successful validation status requires an explicit evidence reference.
+    </div>
+  </div>
+</div>
+
+<!-- Validation Summary Stats -->
+<div class="kpi-grid">
+  <div class="kpi-card accent-primary">
+    <div class="kpi-label">Total Attempts</div>
+    <div class="kpi-value">{{ summary.total_records }}</div>
+    <div class="kpi-sub">Analyst recorded tests</div>
+  </div>
+  <div class="kpi-card accent-primary" style="border-left-color: var(--severity-low);">
+    <div class="kpi-label">Successful Validations</div>
+    <div class="kpi-value" style="color:var(--severity-low);">{{ summary.by_result.get('success', 0) }}</div>
+    <div class="kpi-sub">Verified with evidence</div>
+  </div>
+  <div class="kpi-card accent-medium">
+    <div class="kpi-label">Partial Validations</div>
+    <div class="kpi-value" style="color:var(--severity-medium);">{{ summary.by_result.get('partial', 0) }}</div>
+    <div class="kpi-sub">Intermediate steps verified</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Pending Testing</div>
+    <div class="kpi-value" style="color:var(--text-muted);">{{ summary.by_result.get('pending', 0) }}</div>
+    <div class="kpi-sub">Queued for lab test</div>
+  </div>
+  <div class="kpi-card accent-critical">
+    <div class="kpi-label">Failed Validations</div>
+    <div class="kpi-value" style="color:var(--severity-critical);">{{ summary.by_result.get('failed', 0) }}</div>
+    <div class="kpi-sub">Prerequisites unmet</div>
+  </div>
+</div>
+
+<!-- Validation Records Table & New Record Action -->
+<div class="card card-table">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Controlled Lab Validation Log</h2>
+      <p class="card-desc">Audit trail of test procedures executed against authorized lab targets</p>
+    </div>
+    {% if can_edit %}
+    <button class="btn btn-primary btn-sm" style="flex-shrink: 0;" onclick="openModal('newValidationModal')">+ Record Validation Test</button>
+    {% else %}
+    <span class="badge badge-outline" title="Read-only user cannot initiate tests">Read-Only Mode</span>
+    {% endif %}
+  </div>
+
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Path ID</th>
+          <th>Target Host</th>
+          <th>Analyst</th>
+          <th>Test Performed</th>
+          <th>Result</th>
+          <th>Evidence Reference</th>
+          <th>Timestamp</th>
+          <th style="text-align:right;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in records %}
+        <tr>
+          <td><span class="badge badge-outline badge-mono">{{ r.validation_id[:8] }}...</span></td>
+          <td style="white-space:nowrap;"><strong class="mono" style="color:var(--accent-primary); white-space:nowrap;">{{ r.path_id }}</strong></td>
+          <td style="white-space:nowrap;"><span class="mono">{{ r.target_host }}</span></td>
+          <td style="white-space:nowrap;">{{ r.analyst }}</td>
+          <td style="max-width: 190px; font-size: 0.8rem; color:var(--text-secondary); line-height:1.35;">{{ r.test_performed }}</td>
+          <td>
+            {% if r.result == 'success' %}
+              <span class="badge badge-success">Success</span>
+            {% elif r.result == 'partial' %}
+              <span class="badge badge-medium">Partial</span>
+            {% elif r.result == 'failed' %}
+              <span class="badge badge-critical">Failed</span>
+            {% else %}
+              <span class="badge badge-pending">Pending</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if r.evidence_reference %}
+              <span class="mono" style="font-size:0.73rem; color:var(--text-primary); background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:2px 6px; border-radius:2px; display:inline-block; max-width:165px; overflow-wrap:anywhere;">
+                {{ r.evidence_reference }}
+              </span>
+            {% else %}
+              <span style="font-size:0.75rem; color:var(--text-muted);">None attached</span>
+            {% endif %}
+          </td>
+          <td style="font-size:0.75rem; color:var(--text-muted); white-space:nowrap;">
+            {{ r.timestamp[:19]|replace('T', ' ') if r.timestamp else 'N/A' }}
+          </td>
+          <td style="text-align:right; white-space:nowrap;">
+            {% if can_edit %}
+            <button class="btn btn-secondary btn-sm" onclick='showUpdateModal({{ r|tojson|safe }})'>Update</button>
+            {% else %}
+            <span class="badge badge-outline" style="font-size:0.75rem;">Read Only</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" style="text-align: center; color: var(--text-secondary); padding: 28px;">
+            No validation records recorded yet. Click <strong>+ Record Validation Test</strong> to initiate lab verification.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal: New Validation Record -->
+<div class="modal-overlay" id="newValidationModal">
+  <div class="modal-box" style="background:var(--bg-surface-primary); border:1px solid var(--border-default);">
+    <div class="modal-header" style="background:var(--bg-surface-secondary); border-bottom:1px solid var(--border-default);">
+      <h2 class="card-title" style="margin:0;">Initiate Controlled Lab Validation</h2>
+      <button class="close-btn" onclick="closeModal('newValidationModal')" style="color:var(--text-muted);">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('stage3.validation') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="create">
+      <div class="modal-body" style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+        <div class="form-group">
+          <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted);">Related Attack Path ID</label>
+          <select name="path_id" class="form-select" required style="width: 100%;">
+            <option value="">Select a candidate attack path...</option>
+            {% for p in paths %}
+            <option value="{{ p.stable_path_id }}">{{ p.stable_path_id }} ({{ p.start_principal.label }} ➔ {{ p.target_asset.label }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted);">Target Host (Authorized scope only)</label>
+          <input type="text" name="target_host" class="form-input" value="192.168.56.10" required style="width: 100%;">
+          <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Permitted: 192.168.56.10, kingslanding.sevenkingdoms.local</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted);">Test Procedure Description</label>
+          <textarea name="test_performed" class="form-input" rows="3" placeholder="Describe the manual verification procedure performed in lab..." required style="width: 100%;"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted);">Notes</label>
+          <input type="text" name="notes" class="form-input" placeholder="Optional analyst notes, environment conditions, tool flags" style="width: 100%;">
+        </div>
+      </div>
+      <div class="modal-footer" style="background:var(--bg-surface-secondary); border-top:1px solid var(--border-default);">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('newValidationModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Record Validation</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Update Validation Record -->
+<div class="modal-overlay" id="updateValidationModal">
+  <div class="modal-box" style="background:var(--bg-surface-primary); border:1px solid var(--border-default);">
+    <div class="modal-header" style="background:var(--bg-surface-secondary); border-bottom:1px solid var(--border-default);">
+      <h2 class="card-title" style="margin:0;">Update Validation Result &amp; Evidence</h2>
+      <button class="close-btn" onclick="closeModal('updateValidationModal')" style="color:var(--text-muted);">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('stage3.validation') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="update">
+      <input type="hidden" name="validation_id" id="upVid">
+      <div class="modal-body" style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+        <div class="form-group">
+          <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted);">Validation Result</label>
+          <select name="result" class="form-select" id="upResult" required style="width: 100%;">
+            <option value="pending">Pending</option>
+            <option value="partial">Partially Validated (Step verified)</option>
+            <option value="success">Successfully Validated (Evidence required)</option>
+            <option value="failed">Failed Validation</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted);">Evidence Reference (Log / Command Output / Artifact)</label>
+          <input type="text" name="evidence_reference" id="upEvRef" class="form-input" placeholder="e.g. log/kingslanding_smb_session.txt" style="width: 100%;">
+          <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Mandatory if result is marked 'Successfully Validated'.</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted);">Obtained Access / Privilege</label>
+          <input type="text" name="obtained_access" id="upAccess" class="form-input" placeholder="e.g. Domain User session, Local Administrator" style="width: 100%;">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted);">Failure Reason (if applicable)</label>
+          <input type="text" name="failure_reason" id="upFailure" class="form-input" placeholder="e.g. Credential invalid, service connection timed out" style="width: 100%;">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted);">Analyst Notes</label>
+          <textarea name="notes" id="upNotes" class="form-input" rows="2" style="width: 100%;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer" style="background:var(--bg-surface-secondary); border-top:1px solid var(--border-default);">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('updateValidationModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Validation Result</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function showUpdateModal(rec) {
+  document.getElementById('upVid').value = rec.validation_id;
+  document.getElementById('upResult').value = rec.result || 'pending';
+  document.getElementById('upEvRef').value = rec.evidence_reference || '';
+  document.getElementById('upAccess').value = rec.obtained_access || '';
+  document.getElementById('upFailure').value = rec.failure_reason || '';
+  document.getElementById('upNotes').value = rec.notes || '';
+  openModal('updateValidationModal');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Network Intelligence — CyberSight Security Console{% endblock %}
+{% block breadcrumb %}Network Intelligence{% endblock %}
+{% block page_title %}Active Directory Attack Path Intelligence{% endblock %}
+
+{% block content %}
+<!-- Evidence disclaimer banner -->
+<div class="alert alert-info" role="status">
+  <svg class="alert-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+  <strong>Evidence Graph.</strong> Loaded from <code>unified_graph_validation2/</code> via
+  <code>{{ stats.loader }}</code>. Configuration relationships are observed or derived;
+  exploitability is <strong>never</strong> assumed.
+</div>
+
+<!-- KPI Cards -->
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-value text-blue">{{ stats.nodes }}</div>
+    <div class="kpi-label">AD Objects</div>
+    <div class="kpi-sub">Nodes in graph</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-value text-cyan">{{ stats.edges }}</div>
+    <div class="kpi-label">Relationships</div>
+    <div class="kpi-sub">Edges (observed + derived)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-value text-orange">{{ stats.dangerous_acl_count }}</div>
+    <div class="kpi-label">Dangerous ACLs</div>
+    <div class="kpi-sub">Observed high-risk ACEs</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-value text-red">{{ stats.candidate_paths }}</div>
+    <div class="kpi-label">Attack Paths</div>
+    <div class="kpi-sub">Candidate paths (unverified)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-value text-muted">{{ stats.unresolved }}</div>
+    <div class="kpi-label">Unresolved</div>
+    <div class="kpi-sub">Relationship endpoints</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-value text-green">{{ stats.evidence_records }}</div>
+    <div class="kpi-label">Evidence Records</div>
+    <div class="kpi-sub">Source evidence attached</div>
+  </div>
+</div>
+
+<div class="content-grid two-col">
+  <!-- Node type breakdown -->
+  <div class="card">
+    <h2 class="card-title">Object Types</h2>
+    <div class="stat-list">
+      {% set node_colors = {
+        'user': 'blue', 'computer': 'orange', 'group': 'green',
+        'cert_template': 'red', 'enterprise_ca': 'purple',
+        'ou': 'pink', 'gpo': 'yellow', 'domain': 'cyan'
+      } %}
+      {% for ntype, count in stats.node_types.items() | sort(attribute='1', reverse=True) %}
+      <div class="stat-row">
+        <span class="stat-dot stat-{{ node_colors.get(ntype, 'muted') }}"></span>
+        <span class="stat-label">{{ ntype | replace('_', ' ') | title }}</span>
+        <span class="stat-value">{{ count }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Edge category breakdown -->
+  <div class="card">
+    <h2 class="card-title">Relationship Categories</h2>
+    <div class="stat-list">
+      {% set cat_labels = {
+        'acl': 'ACL Rights', 'membership': 'Group Membership',
+        'admin': 'AdminTo', 'rdp': 'CanRDP', 'contains': 'Contains',
+        'adcs_template_perm': 'ADCS Template Perm', 'adcs_publish': 'Publishes Template',
+        'adcs_ca_perm': 'CA Permission', 'gpo_perm': 'GPO Permission',
+        'local_group': 'Local Group', 'gplink': 'GPLink', 'other': 'Other'
+      } %}
+      {% for cat, count in stats.edge_categories.items() | sort(attribute='1', reverse=True) %}
+      <div class="stat-row">
+        <span class="stat-label">{{ cat_labels.get(cat, cat) }}</span>
+        <span class="stat-value">{{ count }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Module cards -->
+<div class="module-grid">
+  <a href="{{ url_for('dashboard.attack_paths') }}" class="module-card module-card-red">
+    <div class="module-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.955 11.955 0 003 12c0 6.627 5.373 12 12 12s12-5.373 12-12c0-2.18-.586-4.224-1.598-6A11.955 11.955 0 0112 3z"/></svg>
+    </div>
+    <h3>Attack Path Candidates</h3>
+    <p>{{ stats.candidate_paths }} candidate paths from non-privileged users to privileged targets. Evidence-backed, unverified.</p>
+    <span class="module-cta">Investigate Paths →</span>
+  </a>
+
+  <a href="{{ url_for('dashboard.investigate') }}" class="module-card module-card-blue">
+    <div class="module-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+    </div>
+    <h3>Principal Investigation</h3>
+    <p>Search any user, group, computer, SID or DN. Explore direct relationships and privilege paths.</p>
+    <span class="module-cta">Start Investigation →</span>
+  </a>
+
+  <a href="{{ url_for('dashboard.attack_matrix') }}" class="module-card module-card-purple">
+    <div class="module-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
+    </div>
+    <h3>MITRE ATT&amp;CK Matrix</h3>
+    <p>
+      {% if attack_available %}
+        ATT&CK {{ attack_meta.get('version', '') }} — interactive matrix with technique mappings and rationale.
+      {% else %}
+        Import the ATT&CK dataset to view technique mappings.
+      {% endif %}
+    </p>
+    <span class="module-cta">View Matrix →</span>
+  </a>
+</div>
+{% endblock %}

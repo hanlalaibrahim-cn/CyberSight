@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}User Profile — CyberSight Security Console{% endblock %}
+{% block page_title %}Account Profile{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Profile</span>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 680px;">
+  <div class="card-header">
+    <h2 class="card-title">User Account Details</h2>
+    <span class="badge badge-outline">{{ user.role|upper }}</span>
+  </div>
+
+  {% if success %}
+  <div class="alert alert-success" style="margin-bottom: 16px;">{{ success }}</div>
+  {% endif %}
+  {% if error %}
+  <div class="alert alert-error" style="margin-bottom: 16px;">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('dashboard.profile') }}" style="display:flex; flex-direction:column; gap:16px;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="update_display_name">
+
+    <div class="form-group">
+      <label class="form-label">Username</label>
+      <input type="text" class="form-input" value="{{ user.username }}" disabled style="background:var(--bg-surface-secondary); color:var(--text-muted);">
+      <div style="font-size:0.75rem; color:var(--text-muted);">Usernames are immutable for security audit compliance.</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Display Name</label>
+      <input type="text" name="display_name" class="form-input" value="{{ user.display_name }}" required maxlength="64">
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label class="form-label">Account Created</label>
+        <div class="mono" style="font-size:0.8rem;">{{ user.created_at[:19]|replace('T', ' ') if user.created_at else 'N/A' }} UTC</div>
+      </div>
+      <div>
+        <label class="form-label">Role Authorization</label>
+        <div style="font-weight:600; font-size:0.85rem;">{{ user.role|capitalize }}</div>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:10px; margin-top:8px;">
+      <button type="submit" class="btn btn-primary">Save Profile Changes</button>
+      <a href="{{ url_for('auth.change_password_view') }}" class="btn btn-secondary">Change Password</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

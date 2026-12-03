@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+{% block title %}Risk Prioritization — CyberSight Security Console{% endblock %}
+{% block page_title %}Attack Path Risk Prioritization &amp; Scoring{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Risk Prioritization</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3.remediation_center') }}" class="btn btn-primary btn-sm">
+  Remediation What-If
+</a>
+<a href="{{ url_for('stage3.attack_paths') }}" class="btn btn-secondary btn-sm">
+  Attack Paths
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Risk Model Formula & Architecture Banner -->
+<div class="card" style="border-left: 4px solid var(--accent-primary); margin-bottom: 20px;">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 12px; flex-wrap:wrap; gap:10px;">
+    <div>
+      <h2 class="card-title">CyberSight Path Risk Scoring Model</h2>
+      <p class="card-desc">Multi-factor mathematical formulation for composite attack chain assessment</p>
+    </div>
+    <span class="badge badge-outline">Multi-Factor Engine</span>
+  </div>
+
+  <div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); border-radius:var(--radius-md); padding:14px 18px; margin-bottom:14px;">
+    <div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px; font-weight:700; letter-spacing:0.04em;">Mathematical Formulation</div>
+    <div class="mono" style="font-size:0.86rem; font-weight:600; color:var(--accent-primary); line-height:1.6;">
+      CYBERSIGHT_PATH_RISK = (&nbsp;
+        0.25 &times; Severity&nbsp;+&nbsp;
+        0.25 &times; Privilege&nbsp;+&nbsp;
+        0.20 &times; TargetCriticality&nbsp;+&nbsp;
+        0.15 &times; PathLength&nbsp;+&nbsp;
+        0.10 &times; EvidenceConfidence&nbsp;+&nbsp;
+        0.05 &times; AccessRequirement&nbsp;
+      ) &times; EvidenceCompletenessFactor
+    </div>
+  </div>
+
+  <!-- Score Separation Notice -->
+  <div class="alert alert-warning" style="margin-bottom: 0;">
+    <svg class="alert-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+    <div style="font-size: 0.82rem;">
+      <strong>Score Separation Notice:</strong> CyberSight path risk evaluates the composite multi-step trajectory to high-value assets. It is completely distinct from individual vulnerability metrics (CVSS, EPSS, CISA KEV). CVSS is never treated as a path score, and graph relationships are never treated as proof of exploitability without verification.
+    </div>
+  </div>
+</div>
+
+<!-- Component Weights Breakdown -->
+<div class="grid-3" style="margin-bottom: 20px;">
+  <div class="card" style="padding:16px 20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="stat-label">Finding Severity</span>
+      <span class="mono" style="font-weight:700; color:var(--accent-primary);">25%</span>
+    </div>
+    <div style="font-size:0.82rem; color:var(--text-secondary); margin-top:6px; line-height:1.4;">
+      Evaluates the highest severity finding across edges along the path.
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px 20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="stat-label">Target Privilege Impact</span>
+      <span class="mono" style="font-weight:700; color:var(--accent-primary);">25%</span>
+    </div>
+    <div style="font-size:0.82rem; color:var(--text-secondary); margin-top:6px; line-height:1.4;">
+      Domain Admins, Enterprise Admins, and domain controller targets receive highest privilege scores.
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px 20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="stat-label">Target Criticality</span>
+      <span class="mono" style="font-weight:700; color:var(--accent-primary);">20%</span>
+    </div>
+    <div style="font-size:0.82rem; color:var(--text-secondary); margin-top:6px; line-height:1.4;">
+      Distinguishes Domain Controllers and enterprise CAs from member workstations.
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px 20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="stat-label">Path Simplicity (Length)</span>
+      <span class="mono" style="font-weight:700; color:var(--accent-primary);">15%</span>
+    </div>
+    <div style="font-size:0.82rem; color:var(--text-secondary); margin-top:6px; line-height:1.4;">
+      Shorter paths are penalized higher: fewer hops translate to higher execution probability.
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px 20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="stat-label">Evidence Confidence</span>
+      <span class="mono" style="font-weight:700; color:var(--accent-primary);">10%</span>
+    </div>
+    <div style="font-size:0.82rem; color:var(--text-secondary); margin-top:6px; line-height:1.4;">
+      Direct observed configurations score higher than unverified potential transitions.
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px 20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="stat-label">Access Requirement</span>
+      <span class="mono" style="font-weight:700; color:var(--accent-primary);">5%</span>
+    </div>
+    <div style="font-size:0.82rem; color:var(--text-secondary); margin-top:6px; line-height:1.4;">
+      Unauthenticated or standard user starting positions pose higher risk than existing admin access.
+    </div>
+  </div>
+</div>
+
+<!-- Prioritized Paths Table -->
+<div class="card card-table">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Prioritized Attack Paths Ranking</h2>
+      <p class="card-desc">Ranked by calculated path risk with explainable score components</p>
+    </div>
+    <div style="font-size:0.85rem; color:var(--text-secondary);">
+      Highest Score: <strong class="mono" style="color:var(--severity-critical);">{{ summary.highest_score }}</strong> | Average: <strong class="mono" style="color:var(--accent-primary);">{{ summary.average_score }}</strong>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="filter-bar" style="margin-bottom: 14px; background:var(--bg-surface-secondary); padding:14px; border-radius:var(--radius-md); border:1px solid var(--border-default);">
+    <form method="get" action="{{ url_for('stage3.prioritization') }}" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; width:100%;">
+      <div class="form-group" style="min-width: 160px; margin-bottom: 0;">
+        <label class="form-label">Risk Category</label>
+        <select name="risk_category" class="form-select" onchange="this.form.submit()">
+          <option value="">All Categories</option>
+          <option value="Critical" {% if active_risk == 'Critical' %}selected{% endif %}>Critical (8.0 - 10.0)</option>
+          <option value="High" {% if active_risk == 'High' %}selected{% endif %}>High (6.0 - 8.0)</option>
+          <option value="Medium" {% if active_risk == 'Medium' %}selected{% endif %}>Medium (4.0 - 6.0)</option>
+          <option value="Low" {% if active_risk == 'Low' %}selected{% endif %}>Low (2.0 - 4.0)</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="min-width: 180px; margin-bottom: 0;">
+        <label class="form-label">Target Asset</label>
+        <select name="target" class="form-select" onchange="this.form.submit()">
+          <option value="">All Targets</option>
+          {% for t in targets %}
+          <option value="{{ t }}" {% if active_target == t %}selected{% endif %}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      {% if active_risk or active_target %}
+      <div style="margin-top: 18px;">
+        <a href="{{ url_for('stage3.prioritization') }}" class="btn btn-secondary btn-sm">Clear Filters</a>
+      </div>
+      {% endif %}
+
+      <div style="margin-left:auto; margin-top:18px; font-size:0.85rem; color:var(--text-secondary);">
+        Ranked <strong>{{ ranked_paths|length }}</strong> paths
+      </div>
+    </form>
+  </div>
+
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width: 50px;">Rank</th>
+          <th>Path ID</th>
+          <th>Starting Principal</th>
+          <th>Target Asset</th>
+          <th>Hops</th>
+          <th>CyberSight Score</th>
+          <th>Category</th>
+          <th>Ranking Explanation</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in ranked_paths %}
+        <tr>
+          <td>
+            <div style="width:26px; height:26px; border-radius:50%; background:var(--bg-surface-tertiary); color:var(--accent-primary); border:1px solid var(--border-default); display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-weight:700; font-size:0.8rem;">
+              {{ p.rank }}
+            </div>
+          </td>
+          <td><span class="badge badge-outline badge-mono">{{ p.stable_path_id }}</span></td>
+          <td><strong>{{ p.start_principal.label }}</strong></td>
+          <td><span class="mono" style="color:var(--text-primary);">{{ p.target_asset.label }}</span></td>
+          <td><span class="mono">{{ p.hops }}</span></td>
+          <td>
+            <strong class="mono" style="font-size:1.15rem; color:var(--severity-critical);">{{ p.risk.cybersight_risk_score if p.risk.cybersight_risk_score is defined else p.risk.veytrix_risk_score }}</strong>
+          </td>
+          <td>
+            <span class="badge badge-{{ p.risk.risk_category|lower }}">{{ p.risk.risk_category }}</span>
+          </td>
+          <td style="font-size:0.82rem; color:var(--text-secondary); max-width: 320px;">
+            {{ p.rank_explanation }}
+          </td>
+          <td>
+            <button class="btn btn-secondary btn-sm" onclick='showRiskBreakdown({{ p|tojson|safe }})'>Breakdown</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" style="text-align: center; color: var(--text-secondary); padding: 28px;">
+            No paths match the selected prioritization filter.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Risk Breakdown Modal -->
+<div class="modal-overlay" id="riskModal">
+  <div class="modal-box" style="background:var(--bg-surface-primary); border:1px solid var(--border-default);">
+    <div class="modal-header" style="background:var(--bg-surface-secondary); border-bottom:1px solid var(--border-default);">
+      <div>
+        <h2 class="card-title" style="margin:0;">Score Component Breakdown</h2>
+        <span class="badge badge-outline badge-mono" id="rmPathId" style="margin-top:4px;"></span>
+      </div>
+      <button class="close-btn" onclick="closeModal('riskModal')" style="color:var(--text-muted);">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:12px 16px; border-radius:var(--radius-md);">
+        <div>
+          <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">Overall Score</div>
+          <div style="font-size:1.4rem; font-weight:700;" id="rmFinalScore"></div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">Completeness Factor</div>
+          <div class="mono" style="font-size:1.1rem; font-weight:600; color:var(--accent-primary);" id="rmCompleteness"></div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px;" id="rmComponents"></div>
+
+      <div>
+        <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted);">Computation Formula</label>
+        <div class="mono" id="rmFormula" style="font-size:0.76rem; background:var(--bg-surface-tertiary); border:1px solid var(--border-default); padding:8px 12px; border-radius:var(--radius-xs); word-break:break-all; color:var(--text-secondary);"></div>
+      </div>
+    </div>
+    <div class="modal-footer" style="background:var(--bg-surface-secondary); border-top:1px solid var(--border-default);">
+      <button class="btn btn-secondary" onclick="closeModal('riskModal')">Close</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function showRiskBreakdown(path) {
+  var risk = path.risk || {};
+  document.getElementById('rmPathId').textContent = path.stable_path_id + ' (' + path.start_principal.label + ' → ' + path.target_asset.label + ')';
+  var finalRisk = risk.cybersight_risk_score !== undefined ? risk.cybersight_risk_score : risk.veytrix_risk_score;
+  document.getElementById('rmFinalScore').innerHTML = '<span class="mono" style="color:var(--severity-critical);">' + finalRisk + '</span> <span class="badge badge-' + (risk.risk_category || 'info').toLowerCase() + '">' + risk.risk_category + '</span>';
+  document.getElementById('rmCompleteness').textContent = (risk.evidence_completeness_factor || 1.0) + ' (' + (risk.evidence_completeness_explanation || '') + ')';
+  document.getElementById('rmFormula').textContent = risk.formula || 'Formula not recorded';
+
+  var comps = risk.components || {};
+  var cHtml = '';
+  Object.keys(comps).forEach(function(key) {
+    var c = comps[key];
+    var title = key.replace('_', ' ').toUpperCase();
+    cHtml += '<div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); border-radius:var(--radius-sm); padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">' +
+             '  <div>' +
+             '    <div style="font-weight:600; font-size:0.85rem; color:var(--text-primary);">' + title + ' (' + (c.weight * 100) + '%)</div>' +
+             '    <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">' + c.explanation + '</div>' +
+             '  </div>' +
+             '  <div class="mono" style="font-size:0.95rem; font-weight:700; color:var(--accent-primary);">' + c.raw_score + ' ➔ ' + c.weighted + '</div>' +
+             '</div>';
+  });
+  document.getElementById('rmComponents').innerHTML = cHtml;
+
+  openModal('riskModal');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,587 @@
+{% extends "base.html" %}
+{% block title %}Security Overview — CyberSight Security Console{% endblock %}
+{% block page_title %}Security Overview &amp; Attack Path Intelligence{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Security Overview</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3.reports') }}" class="btn btn-secondary btn-sm">
+  <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+  Assessment Reports
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Assessment Banner -->
+<div class="alert alert-info">
+  <svg class="alert-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+  <div>
+    <strong>CyberSight Risk Assessment:</strong> Active Directory environment <span class="mono">SEVENKINGDOMS.LOCAL</span>. 
+    Analysis derives multi-step candidate attack paths and exposures from authoritative evidence.
+    <strong>Exploitability is calculated dynamically from lab telemetry and observed permissions.</strong>
+  </div>
+</div>
+
+<!-- Primary KPI Metric Cards -->
+<div class="kpi-grid">
+  <div class="kpi-card accent-primary">
+    <div class="kpi-label">Graph Entities</div>
+    <div class="kpi-value">{{ stats.nodes }}</div>
+    <div class="kpi-sub">AD principals in evidence graph</div>
+  </div>
+  <div class="kpi-card accent-primary">
+    <div class="kpi-label">Relationships</div>
+    <div class="kpi-value">{{ stats.edges }}</div>
+    <div class="kpi-sub">Observed &amp; derived ACL edges</div>
+  </div>
+  <div class="kpi-card accent-critical">
+    <div class="kpi-label">Security Findings</div>
+    <div class="kpi-value">{{ findings_count }}</div>
+    <div class="kpi-sub">{{ findings_sum.by_severity.get('critical', 0) + findings_sum.by_severity.get('high', 0) }} critical / high</div>
+  </div>
+  <div class="kpi-card accent-high">
+    <div class="kpi-label">Candidate Paths</div>
+    <div class="kpi-value">{{ paths_count }}</div>
+    <div class="kpi-sub">{{ priority_sum.by_feasibility.get('potential', 0) }} potential, {{ priority_sum.by_feasibility.get('conditional', 0) }} conditional</div>
+  </div>
+  <div class="kpi-card accent-medium">
+    <div class="kpi-label">Highest Path Risk</div>
+    <div class="kpi-value">{{ priority_sum.highest_score }}</div>
+    <div class="kpi-sub">Max CyberSight score (0-10)</div>
+  </div>
+  <div class="kpi-card accent-primary">
+    <div class="kpi-label">Lab Validations</div>
+    <div class="kpi-value">{{ val_sum.total_records }}</div>
+    <div class="kpi-sub">{{ val_sum.by_result.get('success', 0) }} validated with evidence</div>
+  </div>
+</div>
+
+<!-- Reference Architecture Section: GOAD Mini Structure -->
+<div class="card" style="padding: 0; overflow: hidden; margin-bottom: 24px;">
+  <div class="card-header" style="padding: 20px 24px; margin-bottom: 0; border-bottom: 1px solid var(--border-default); align-items: flex-start;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+        <span class="badge badge-outline" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">Architecture Baseline</span>
+        <h2 class="card-title" style="font-size: 1.12rem; margin: 0;">GOAD Mini — Active Directory Environment Structure</h2>
+      </div>
+      <p class="card-desc">Reference structure of the GOAD Mini Seven Kingdoms Active Directory environment, showing the domain controller, associated users, groups and selected relationships used as the basis for the CyberSight assessment.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
+      <button id="btn-toggle-arch" type="button" class="btn btn-secondary btn-sm" onclick="toggleArchDiagram()" style="display:inline-flex; align-items:center; gap:6px;">
+        <span id="arch-toggle-label">Collapse Architecture</span>
+        <svg id="arch-toggle-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+      </button>
+      <span style="font-size: 0.75rem; color: var(--text-muted);">Source: <a href="https://orange-cyberdefense.github.io/GOAD/labs/GOAD-Mini/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary); text-decoration: underline;">GOAD Mini — Orange Cyberdefense</a></span>
+    </div>
+  </div>
+  
+  <div id="arch-diagram-body" class="card-body" style="padding: 1.5rem; background: var(--surface-secondary); display: flex; flex-direction: column; align-items: center; justify-content: center;">
+    <!-- Theme & View Controls -->
+    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 900px; margin-bottom: 0.75rem;">
+      <span style="font-size: 0.8rem; color: var(--text-muted);">Interactive Architecture Baseline</span>
+      <div style="display: inline-flex; border: 1px solid var(--border-default); border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-surface-primary);">
+        <button id="btn-theme-dark" type="button" onclick="setDiagramTheme('dark')" style="padding: 0.3rem 0.85rem; font-size: 0.75rem; font-weight: 600; border: none; background: var(--accent-primary); color: #0B0F14; cursor: pointer; transition: all 0.2s;">
+          Dark Cyber Canvas
+        </button>
+        <button id="btn-theme-light" type="button" onclick="setDiagramTheme('light')" style="padding: 0.3rem 0.85rem; font-size: 0.75rem; font-weight: 600; border: none; background: transparent; color: var(--text-secondary); cursor: pointer; transition: all 0.2s;">
+          Light Blueprint Canvas
+        </button>
+      </div>
+    </div>
+
+    <!-- Reconstructed Architectural Diagram (SVG) -->
+    <div id="arch-diagram-wrapper" class="theme-dark-canvas" style="max-width: 900px; width: 100%; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: #080B0F; padding: 16px; box-shadow: var(--shadow-md); transition: background 0.25s, border-color 0.25s;">
+      <svg id="arch-diagram-svg" viewBox="0 0 900 620" preserveAspectRatio="xMidYMid meet" style="width: 100%; height: auto; max-height: 620px; display: block;" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <!-- Arrow Markers -->
+          <marker id="arrow-admin" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#EF4444" />
+          </marker>
+          <marker id="arrow-rdp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60A5FA" />
+          </marker>
+
+          <!-- Avatar Gradients -->
+          <radialGradient id="avatar-head-grad" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#18B6B0" />
+            <stop offset="50%" stop-color="#0E8A85" />
+            <stop offset="100%" stop-color="#064E4B" />
+          </radialGradient>
+          <linearGradient id="avatar-body-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#18B6B0" />
+            <stop offset="50%" stop-color="#0E8A85" />
+            <stop offset="100%" stop-color="#064E4B" />
+          </linearGradient>
+
+          <!-- Subtle Hover Filter -->
+          <filter id="hover-glow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#18B6B0" flood-opacity="0.6" />
+          </filter>
+        </defs>
+
+        <style>
+          .diag-text { font-family: 'Inter', system-ui, sans-serif; fill: #E8EEF5; transition: fill 0.2s; }
+          .diag-mono { font-family: 'JetBrains Mono', monospace; fill: #E8EEF5; transition: fill 0.2s; }
+          .diag-stroke { stroke: #263241; transition: stroke 0.2s; }
+          .diag-fill { fill: #18B6B0; transition: fill 0.2s; }
+          .diag-interactive { cursor: pointer; transition: transform 0.2s, opacity 0.2s; }
+          .diag-interactive:hover { opacity: 0.85; filter: url(#hover-glow); }
+          .connector-line { transition: stroke-width 0.2s, filter 0.2s; }
+          .connector-group:hover .connector-line { stroke-width: 2.8px; filter: drop-shadow(0 0 4px rgba(24, 182, 176, 0.5)); }
+          
+          /* Canvas Mode Styles */
+          .theme-dark-canvas { background: #080B0F !important; border-color: #263241 !important; }
+          .theme-dark-canvas .diag-text { fill: #E8EEF5 !important; }
+          .theme-dark-canvas .diag-mono { fill: #E8EEF5 !important; }
+          .theme-dark-canvas .diag-stroke { stroke: #263241 !important; }
+          .theme-dark-canvas .diag-fill { fill: #18B6B0 !important; }
+          .theme-dark-canvas .diag-subtext { fill: #91A0B3 !important; }
+
+          .theme-light-canvas { background: #FFFFFF !important; border-color: #D1D5DB !important; }
+          .theme-light-canvas .diag-text { fill: #111827 !important; }
+          .theme-light-canvas .diag-mono { fill: #111827 !important; }
+          .theme-light-canvas .diag-stroke { stroke: #9CA3AF !important; }
+          .theme-light-canvas .diag-fill { fill: #0284C7 !important; }
+          .theme-light-canvas .diag-subtext { fill: #4B5563 !important; }
+        </style>
+
+        <!-- DOMAIN BOUNDARY (Triangle / Pyramid) -->
+        <polygon points="558,128 805,545 311,545" fill="none" class="diag-stroke" stroke-width="2" />
+
+        <!-- Domain Base Label -->
+        <text x="558" y="568" text-anchor="middle" class="diag-mono" font-size="16" font-weight="700" letter-spacing="0.04em">
+          sevenkingdoms.local
+        </text>
+
+        <!-- RELATIONSHIP CONNECTORS -->
+        <g class="connector-group">
+          <line class="connector-line" x1="365" y1="145" x2="514" y2="332" stroke="#EF4444" stroke-width="1.8" marker-end="url(#arrow-admin)" />
+          <text x="424" y="222" text-anchor="middle" class="diag-mono" font-size="11" font-weight="600" fill="#EF4444">admin</text>
+        </g>
+
+        <g class="connector-group">
+          <line class="connector-line" x1="270" y1="248" x2="514" y2="356" stroke="#EF4444" stroke-width="1.8" marker-end="url(#arrow-admin)" />
+          <text x="382" y="292" text-anchor="middle" class="diag-mono" font-size="11" font-weight="600" fill="#EF4444">admin</text>
+        </g>
+
+        <g class="connector-group">
+          <line class="connector-line" x1="255" y1="344" x2="514" y2="378" stroke="#60A5FA" stroke-width="1.8" marker-end="url(#arrow-rdp)" />
+          <text x="372" y="352" text-anchor="middle" class="diag-mono" font-size="11" font-weight="600" fill="#60A5FA">RDP</text>
+        </g>
+
+        <g class="connector-group">
+          <line class="connector-line" x1="242" y1="442" x2="514" y2="400" stroke="#60A5FA" stroke-width="1.8" marker-end="url(#arrow-rdp)" />
+          <text x="372" y="428" text-anchor="middle" class="diag-mono" font-size="11" font-weight="600" fill="#60A5FA">RDP</text>
+        </g>
+
+        <!-- NODES SECTION -->
+        <g id="node-dc01" class="diag-interactive" onclick="CyberSight.openDrawer('Domain Controller Details', '<div class=\'card\'><strong>DC01 - Kingslanding</strong><p class=\'text-muted\'>IP: 192.168.56.10<br>OS: Windows Server 2019<br>Role: Authoritative Domain Controller</p><a href=\'{{ url_for('stage3.attack_paths') }}?target=KINGSLANDING.SEVENKINGDOMS.LOCAL\' class=\'btn btn-primary btn-sm\'>Analyze Paths to DC</a></div>');">
+          <polygon points="552,320 586,335 552,352 518,335" fill="#1D2633" stroke="#263241" stroke-width="1.5" stroke-linejoin="round" />
+          <polygon points="518,335 552,352 552,425 518,408" fill="#171F29" stroke="#263241" stroke-width="1.5" stroke-linejoin="round" />
+          <line x1="524" y1="347" x2="546" y2="359" stroke="#263241" stroke-width="1" />
+          <line x1="524" y1="362" x2="546" y2="374" stroke="#263241" stroke-width="1" />
+          <line x1="524" y1="377" x2="546" y2="389" stroke="#263241" stroke-width="1" />
+          <polygon points="552,352 586,335 586,408 552,425" fill="#121922" stroke="#263241" stroke-width="1.5" stroke-linejoin="round" />
+
+          <g id="server-avatar">
+            <path d="M 556,416 C 556,396 562,388 568,388 C 574,388 580,396 580,416 Z" fill="url(#avatar-body-grad)" stroke="#18B6B0" stroke-width="0.8" />
+            <path d="M 560,412 C 559,400 563,392 567,392" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" fill="none" opacity="0.65" />
+            <ellipse cx="568" cy="376" rx="8" ry="8" fill="url(#avatar-head-grad)" stroke="#18B6B0" stroke-width="0.8" />
+            <ellipse cx="565.5" cy="373" rx="3.5" ry="2" fill="#FFFFFF" opacity="0.75" />
+          </g>
+
+          <text x="552" y="445" text-anchor="middle" class="diag-text" font-size="14" font-weight="700">
+            DC01 - kingslanding
+          </text>
+          <text x="552" y="462" text-anchor="middle" class="diag-mono" font-size="12">
+            192.168.56.10
+          </text>
+          <text x="552" y="478" text-anchor="middle" class="diag-text diag-subtext" font-size="12">
+            Windows Server 2019
+          </text>
+        </g>
+
+        <!-- NODE: USER 1 - robert.baratheon -->
+        <g id="node-user-robert" class="diag-interactive" onclick="CyberSight.openDrawer('Principal: robert.baratheon', '<div class=\'card\'><strong>sevenkingdoms\\robert.baratheon</strong><p class=\'text-muted\'>Role: Domain Admin<br>Privilege: Administrative Tier 0</p><a href=\'{{ url_for('stage3.attack_paths') }}?user=robert.baratheon\' class=\'btn btn-primary btn-sm\'>View Associated Paths</a></div>');">
+          <circle cx="310" cy="72" r="12" fill="none" stroke="#18B6B0" stroke-width="2.2" />
+          <path d="M 290,102 C 290,88 330,88 330,102" fill="none" stroke="#18B6B0" stroke-width="2.2" stroke-linecap="round" />
+          <text x="310" y="122" text-anchor="middle" class="diag-mono" font-size="13">
+            sevenkingdoms\robert.baratheon
+          </text>
+          <text x="310" y="139" text-anchor="middle" class="diag-mono" font-size="13" font-weight="700" fill="#EF4444">
+            domain admin
+          </text>
+        </g>
+
+        <!-- NODE: USER 2 - cersei.lannister -->
+        <g id="node-user-cersei" class="diag-interactive" onclick="CyberSight.openDrawer('Principal: cersei.lannister', '<div class=\'card\'><strong>sevenkingdoms\\cersei.lannister</strong><p class=\'text-muted\'>Role: Domain Admin<br>Privilege: Administrative Tier 0</p><a href=\'{{ url_for('stage3.attack_paths') }}?user=cersei.lannister\' class=\'btn btn-primary btn-sm\'>View Associated Paths</a></div>');">
+          <circle cx="167" cy="195" r="12" fill="none" stroke="#18B6B0" stroke-width="2.2" />
+          <path d="M 147,225 C 147,211 187,211 187,225" fill="none" stroke="#18B6B0" stroke-width="2.2" stroke-linecap="round" />
+          <text x="167" y="246" text-anchor="middle" class="diag-mono" font-size="13">
+            sevenkingdoms\cersei.lannister
+          </text>
+          <text x="167" y="263" text-anchor="middle" class="diag-mono" font-size="13" font-weight="700" fill="#EF4444">
+            domain admin
+          </text>
+        </g>
+
+        <!-- NODE: GROUP 1 - Small Council -->
+        <g id="node-group-smallcouncil" class="diag-interactive">
+          <g transform="translate(192, 335)">
+            <circle cx="-11" cy="-8" r="8.5" class="diag-fill" />
+            <path d="M -23,12 C -23,1 -11,1 -11,12 Z" class="diag-fill" />
+            <circle cx="11" cy="-8" r="8.5" class="diag-fill" />
+            <path d="M -1,12 C -1,1 23,1 23,12 Z" class="diag-fill" />
+          </g>
+          <text x="192" y="368" text-anchor="middle" class="diag-text" font-size="14" font-weight="700">
+            Small Council
+          </text>
+        </g>
+
+        <!-- NODE: GROUP 2 - Baratheon -->
+        <g id="node-group-baratheon" class="diag-interactive">
+          <g transform="translate(192, 435)">
+            <circle cx="-11" cy="-8" r="8.5" class="diag-fill" />
+            <path d="M -23,12 C -23,1 -11,1 -11,12 Z" class="diag-fill" />
+            <circle cx="11" cy="-8" r="8.5" class="diag-fill" />
+            <path d="M -1,12 C -1,1 23,1 23,12 Z" class="diag-fill" />
+          </g>
+          <text x="192" y="468" text-anchor="middle" class="diag-text" font-size="14" font-weight="700">
+            Baratheon
+          </text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Architectural Diagram Legend -->
+    <div style="margin-top: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; font-size: 0.8rem; color: var(--text-muted);">
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <span style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--accent-primary); background: transparent;"></span>
+        <span>User Principal</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <span style="display: inline-block; width: 18px; height: 10px; border-radius: 2px; background: var(--accent-primary);"></span>
+        <span>Security Group</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <span style="display: inline-block; width: 14px; height: 14px; border-radius: 2px; border: 1.5px solid var(--border-default); background: var(--bg-surface-secondary);"></span>
+        <span>Domain Controller Chassis</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <span style="display: inline-block; width: 22px; height: 2px; background: var(--severity-critical); position: relative;">
+          <span style="position: absolute; right: 0; top: -3px; width: 0; height: 0; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 6px solid var(--severity-critical);"></span>
+        </span>
+        <span style="color: var(--severity-critical); font-weight: 500;">admin (Tier 0 Control)</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <span style="display: inline-block; width: 22px; height: 2px; background: var(--severity-info); position: relative;">
+          <span style="position: absolute; right: 0; top: -3px; width: 0; height: 0; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 6px solid var(--severity-info);"></span>
+        </span>
+        <span style="color: var(--severity-info); font-weight: 500;">RDP (Remote Access)</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function toggleArchDiagram() {
+      const body = document.getElementById('arch-diagram-body');
+      const label = document.getElementById('arch-toggle-label');
+      const icon = document.getElementById('arch-toggle-icon');
+      if (body.style.display === 'none') {
+        body.style.display = 'flex';
+        label.textContent = 'Collapse Architecture';
+        icon.innerHTML = '<polyline points="18 15 12 9 6 15"/>';
+      } else {
+        body.style.display = 'none';
+        label.textContent = 'Expand Architecture';
+        icon.innerHTML = '<polyline points="6 9 12 15 18 9"/>';
+      }
+    }
+
+    function setDiagramTheme(theme) {
+      const wrapper = document.getElementById('arch-diagram-wrapper');
+      const btnLight = document.getElementById('btn-theme-light');
+      const btnDark = document.getElementById('btn-theme-dark');
+      if (theme === 'dark') {
+        wrapper.className = 'theme-dark-canvas';
+        btnDark.style.background = 'var(--accent-primary)';
+        btnDark.style.color = '#FFFFFF';
+        btnLight.style.background = 'transparent';
+        btnLight.style.color = 'var(--text-secondary)';
+      } else {
+        wrapper.className = 'theme-light-canvas';
+        btnLight.style.background = 'var(--accent-primary)';
+        btnLight.style.color = '#FFFFFF';
+        btnDark.style.background = 'transparent';
+        btnDark.style.color = 'var(--text-secondary)';
+      }
+    }
+
+    (function() {
+      var currentSiteTheme = localStorage.getItem('cybersight_theme') || 'light';
+      setDiagramTheme(currentSiteTheme === 'dark' ? 'dark' : 'light');
+    })();
+  </script>
+</div>
+
+<!-- Charts Section: 7 Key Visualizations -->
+<div class="grid-2">
+  <!-- Chart 1: Finding Severity Distribution -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Weakness &amp; Finding Severity</h2>
+        <p class="card-desc">Distribution of identified configuration weaknesses and exposures</p>
+      </div>
+      <a href="{{ url_for('stage3.vulnerabilities') }}" class="btn btn-secondary btn-sm">Inspect All</a>
+    </div>
+    <div class="chart-container" id="chart-severity"></div>
+  </div>
+
+  <!-- Chart 2: Attack Path Risk Distribution -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Attack Path Risk Distribution</h2>
+        <p class="card-desc">Candidate paths categorized by multi-factor CyberSight risk score</p>
+      </div>
+      <a href="{{ url_for('stage3.prioritization') }}" class="btn btn-secondary btn-sm">Prioritization</a>
+    </div>
+    <div class="chart-container" id="chart-risk"></div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <!-- Chart 3: Highest-Risk Attack Paths Ranking -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Highest-Risk Attack Paths</h2>
+        <p class="card-desc">Top candidate chains ranked by overall path risk</p>
+      </div>
+      <a href="{{ url_for('stage3.attack_paths') }}" class="btn btn-secondary btn-sm">Explorer</a>
+    </div>
+    <div class="chart-container" id="chart-top-paths"></div>
+  </div>
+
+  <!-- Chart 4: Path Length Distribution -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Attack Path Complexity</h2>
+        <p class="card-desc">Path distribution by number of hops required to compromise target</p>
+      </div>
+    </div>
+    <div class="chart-container" id="chart-path-length"></div>
+  </div>
+</div>
+
+<div class="grid-3">
+  <!-- Chart 5: MITRE Technique Coverage -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">ATT&amp;CK Technique Coverage</h3>
+        <p class="card-desc">Techniques mapped across candidate paths</p>
+      </div>
+    </div>
+    <div class="chart-container" id="chart-mitre"></div>
+  </div>
+
+  <!-- Chart 6: Node & Edge Type Distribution -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Graph Entity Distribution</h3>
+        <p class="card-desc">Top object classifications in graph</p>
+      </div>
+    </div>
+    <div class="chart-container" id="chart-nodes"></div>
+  </div>
+
+  <!-- Chart 7: Validation Status -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Validation Status</h3>
+        <p class="card-desc">Controlled lab validation lifecycle</p>
+      </div>
+      <a href="{{ url_for('stage3.validation') }}" class="btn btn-secondary btn-sm">Lab Workflow</a>
+    </div>
+    <div class="chart-container" id="chart-validation"></div>
+  </div>
+</div>
+
+<!-- Highest-Priority Attack Paths Table -->
+<div class="card card-table">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Top Priority Attack Paths (Preview)</h2>
+      <p class="card-desc">Multi-step attack routes targeting privileged groups and domain controllers</p>
+    </div>
+    <a href="{{ url_for('stage3.prioritization') }}" class="btn btn-primary btn-sm">View Full Prioritization</a>
+  </div>
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Path ID</th>
+          <th>Starting Principal</th>
+          <th>Target Asset</th>
+          <th>Hops</th>
+          <th>Risk Score</th>
+          <th>Category</th>
+          <th>Feasibility</th>
+          <th>Validation</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in top_paths %}
+        <tr>
+          <td><span class="badge badge-outline badge-mono">{{ p.stable_path_id }}</span></td>
+          <td><strong>{{ p.start_principal.label }}</strong></td>
+          <td><span class="mono">{{ p.target_asset.label }}</span> ({{ p.target_asset.kind }})</td>
+          <td><span class="mono">{{ p.hops }} hop{% if p.hops != 1 %}s{% endif %}</span></td>
+          <td><strong class="mono" style="font-size:1.05rem; color:var(--severity-critical);">{{ p.risk.cybersight_risk_score if p.risk.cybersight_risk_score is defined else p.risk.veytrix_risk_score }}</strong></td>
+          <td>
+            {% set cat = p.risk.risk_category %}
+            <span class="badge badge-{{ cat|lower }}">{{ cat }}</span>
+          </td>
+          <td>
+            <span class="badge badge-{{ 'success' if p.feasibility == 'potential' else 'pending' }}">
+              {{ p.feasibility|capitalize }}
+            </span>
+          </td>
+          <td>
+            <span class="badge badge-{{ 'success' if p.validation_status == 'success' else 'outline' }}">
+              {{ p.validation_status|replace('_', ' ')|capitalize }}
+            </span>
+          </td>
+          <td>
+            <a href="{{ url_for('stage3.attack_paths') }}?target={{ p.target_asset.label }}" class="btn btn-secondary btn-sm">Analyze</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" style="text-align: center; color: var(--text-secondary); padding: 24px;">No attack paths generated.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Critical Environment Security Findings -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Key Environment Weaknesses (Evidence-Derived)</h2>
+      <p class="card-desc">Findings extracted from Active Directory enumeration and network discovery</p>
+    </div>
+    <a href="{{ url_for('stage3.vulnerabilities') }}" class="btn btn-secondary btn-sm">Inspect All Findings</a>
+  </div>
+  {% if key_findings %}
+  <div class="grid-2">
+    {% for f in key_findings %}
+    <div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); border-radius:var(--radius-md); padding:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span class="badge badge-{{ f.severity|lower }}">{{ f.severity|capitalize }} Severity</span>
+        {% set src_file = (f.evidence_source[0].source_file if f.evidence_source and f.evidence_source|length > 0 else '') %}
+        {% if src_file %}
+          <span class="mono" style="font-size:0.75rem; color:var(--text-muted);">{{ src_file.split('/')[-1] }}</span>
+        {% elif f.finding_type %}
+          <span class="mono" style="font-size:0.75rem; color:var(--text-muted);">{{ f.finding_type }}</span>
+        {% endif %}
+      </div>
+      <h3 style="font-size:0.95rem; margin-bottom:6px; color:var(--text-primary);">{{ f.title }}</h3>
+      <p style="font-size:0.83rem; color:var(--text-secondary); margin-bottom:8px; line-height:1.4;">
+        {{ f.description }}
+      </p>
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; color:var(--text-muted); margin-top:8px; border-top:1px solid var(--border-default); padding-top:6px;">
+        <span>Affected: <span class="mono" style="color:var(--text-secondary);">{{ f.affected_host or 'Domain Environment' }}</span></span>
+        <span class="mono">{{ f.finding_id }}</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div style="padding: 24px; text-align: center; color: var(--text-secondary); font-size: 0.88rem;">
+    No environment security findings or weaknesses detected.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var charts = window.CyberSightCharts;
+
+  // 1. Severity Donut
+  charts.renderDonut('chart-severity', [
+    { label: 'Critical', value: {{ severity_counts.get('critical', 0) }}, color: charts.PALETTE.critical },
+    { label: 'High', value: {{ severity_counts.get('high', 0) }}, color: charts.PALETTE.high },
+    { label: 'Medium', value: {{ severity_counts.get('medium', 0) }}, color: charts.PALETTE.medium },
+    { label: 'Low', value: {{ severity_counts.get('low', 0) }}, color: charts.PALETTE.low },
+    { label: 'Info', value: {{ severity_counts.get('informational', 0) }}, color: charts.PALETTE.info }
+  ], { centerLabel: 'Findings', width: 380, height: 220 });
+
+  // 2. Risk Distribution Donut
+  charts.renderDonut('chart-risk', [
+    { label: 'Critical', value: {{ risk_counts.get('Critical', 0) }}, color: charts.PALETTE.critical },
+    { label: 'High', value: {{ risk_counts.get('High', 0) }}, color: charts.PALETTE.high },
+    { label: 'Medium', value: {{ risk_counts.get('Medium', 0) }}, color: charts.PALETTE.medium },
+    { label: 'Low', value: {{ risk_counts.get('Low', 0) }}, color: charts.PALETTE.low },
+    { label: 'Info', value: {{ risk_counts.get('Informational', 0) }}, color: charts.PALETTE.info }
+  ], { centerLabel: 'Paths', width: 380, height: 220 });
+
+  // 3. Top Paths Ranking
+  var topPathsData = [
+    {% for p in top_paths %}
+      { label: '{{ p.start_principal.label }} → {{ p.target_asset.label }}', value: {{ p.risk.cybersight_risk_score if p.risk.cybersight_risk_score is defined else p.risk.veytrix_risk_score }}, displayValue: '{{ p.risk.cybersight_risk_score if p.risk.cybersight_risk_score is defined else p.risk.veytrix_risk_score }}', color: charts.PALETTE.cyan },
+    {% endfor %}
+  ];
+  charts.renderBar('chart-top-paths', topPathsData, { horizontal: true, width: 500, height: 220 });
+
+  // 4. Path Length Bar
+  var pathLengthData = [
+    {% for item in path_length_distribution %}
+      { label: '{{ item.label }}', value: {{ item.value }}, color: charts.PALETTE.sky },
+    {% endfor %}
+  ];
+  charts.renderBar('chart-path-length', pathLengthData, { width: 460, height: 220 });
+
+  // 5. MITRE Techniques
+  var mitreChartData = [
+    {% for item in mitre_chart_data %}
+      { label: '{{ item.label }}', value: {{ item.value }}, color: charts.PALETTE.cyan },
+    {% endfor %}
+  ];
+  if (mitreChartData.length > 0) {
+    charts.renderBar('chart-mitre', mitreChartData, { horizontal: true, width: 320, height: 200 });
+  } else {
+    document.getElementById('chart-mitre').innerHTML = '<div style="padding: 32px; text-align: center; color: var(--text-secondary); font-size: 0.85rem;">No MITRE ATT&amp;CK mappings available.</div>';
+  }
+
+  // 6. Node Distribution
+  charts.renderBar('chart-nodes', [
+    { label: 'AD Object', value: {{ stats.node_types.get('ad_object', 0) }}, color: charts.PALETTE.border },
+    { label: 'Groups', value: {{ stats.node_types.get('group', 0) }}, color: charts.PALETTE.cyan },
+    { label: 'Templates', value: {{ stats.node_types.get('cert_template', 0) }}, color: charts.PALETTE.sky },
+    { label: 'Users', value: {{ stats.node_types.get('user', 0) }}, color: charts.PALETTE.border }
+  ], { width: 320, height: 200 });
+
+  // 7. Validation Status
+  charts.renderDonut('chart-validation', [
+    { label: 'Success', value: {{ validation_counts.get('success', 0) }}, color: charts.PALETTE.low },
+    { label: 'Partial', value: {{ validation_counts.get('partial', 0) }}, color: charts.PALETTE.medium },
+    { label: 'Pending', value: {{ validation_counts.get('pending', 0) }}, color: charts.PALETTE.muted },
+    { label: 'Failed', value: {{ validation_counts.get('failed', 0) }}, color: charts.PALETTE.critical },
+    { label: 'Not Validated', value: Math.max(0, {{ paths_count }} - {{ val_sum.total_records }}), color: charts.PALETTE.surfaceTertiary }
+  ], { centerLabel: 'Validated', width: 320, height: 200 });
+});
+</script>
+{% endblock %}

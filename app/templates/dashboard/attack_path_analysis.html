@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% block title %}Attack Path Analysis — CyberSight Security Console{% endblock %}
+{% block page_title %}Multi-Step Attack Path Analysis{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Attack Paths</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3.attack_graph') }}" class="btn btn-secondary btn-sm">
+  <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12 2a1 1 0 011 1v1.171a3.001 3.001 0 011.829 1.829H16a1 1 0 110 2h-1.171A3.001 3.001 0 0113 9.829V11h3a1 1 0 110 2h-3v1.171a3.001 3.001 0 01-1.829 1.829H7a1 1 0 110-2h4.171A3.001 3.001 0 0113 12.171V11H7a1 1 0 010-2h6V7.829A3.001 3.001 0 0111.171 6H7a1 1 0 110-2h4.171A3.001 3.001 0 0113 2.171V1a1 1 0 011-1z" clip-rule="evenodd"/></svg>
+  Attack Graph
+</a>
+<a href="{{ url_for('stage3.prioritization') }}" class="btn btn-primary btn-sm">
+  Risk Prioritization
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Policy & Disclaimer Banner -->
+<div class="alert alert-info">
+  <svg class="alert-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+  <div>
+    <strong>Candidate Attack Chains:</strong> Generated from authoritative Active Directory relationships (MemberOf, Tier 0 Admin, ACL rights, CanRDP). 
+    Click <strong>Step-Through</strong> on any path below to launch the interactive path player.
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="filter-bar" style="background: var(--bg-surface-primary); padding: 14px 18px; border-radius: var(--radius-md); border: 1px solid var(--border-default); margin-bottom: 20px;">
+  <form method="get" action="{{ url_for('stage3.attack_paths') }}" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; width:100%;">
+    <div class="form-group" style="min-width: 150px; margin-bottom: 0;">
+      <label class="form-label">Risk Category</label>
+      <select name="risk_category" class="form-select" onchange="this.form.submit()">
+        <option value="">All Categories</option>
+        <option value="Critical" {% if active_risk == 'Critical' %}selected{% endif %}>Critical</option>
+        <option value="High" {% if active_risk == 'High' %}selected{% endif %}>High</option>
+        <option value="Medium" {% if active_risk == 'Medium' %}selected{% endif %}>Medium</option>
+        <option value="Low" {% if active_risk == 'Low' %}selected{% endif %}>Low</option>
+      </select>
+    </div>
+
+    <div class="form-group" style="min-width: 160px; margin-bottom: 0;">
+      <label class="form-label">Feasibility</label>
+      <select name="feasibility" class="form-select" onchange="this.form.submit()">
+        <option value="">All Feasibilities</option>
+        <option value="potential" {% if active_feasibility == 'potential' %}selected{% endif %}>Potential (All Observed)</option>
+        <option value="conditional" {% if active_feasibility == 'conditional' %}selected{% endif %}>Conditional (ACL/Unverified)</option>
+      </select>
+    </div>
+
+    <div class="form-group" style="min-width: 180px; margin-bottom: 0;">
+      <label class="form-label">Target Asset</label>
+      <select name="target" class="form-select" onchange="this.form.submit()">
+        <option value="">All Targets</option>
+        {% for t in targets %}
+        <option value="{{ t }}" {% if active_target == t %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group" style="min-width: 180px; margin-bottom: 0;">
+      <label class="form-label">Starting Principal</label>
+      <select name="start" class="form-select" onchange="this.form.submit()">
+        <option value="">All Starts</option>
+        {% for s in starts %}
+        <option value="{{ s }}" {% if active_start == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {% if active_risk or active_feasibility or active_target or active_start %}
+    <div style="margin-top: 18px;">
+      <a href="{{ url_for('stage3.attack_paths') }}" class="btn btn-secondary btn-sm">Clear Filters</a>
+    </div>
+    {% endif %}
+
+    <div style="margin-left:auto; margin-top:18px; font-size:0.85rem; color:var(--text-secondary);">
+      Showing <strong>{{ paths|length }}</strong> of <strong>{{ total_paths }}</strong> candidate paths
+    </div>
+  </form>
+</div>
+
+<!-- Candidate Paths Explorer Table -->
+<div class="card card-table">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Candidate Attack Paths Explorer</h2>
+      <p class="card-desc">Multi-step trajectories from non-privileged accounts toward Tier-0 assets and domain controllers</p>
+    </div>
+    <span class="badge badge-outline">{{ paths|length }} of {{ total_paths }} Paths</span>
+  </div>
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Path ID</th>
+          <th>Starting Position</th>
+          <th>Target Asset</th>
+          <th>Hops</th>
+          <th>Risk Score</th>
+          <th>Feasibility</th>
+          <th>Validation</th>
+          <th>ATT&amp;CK Mapping</th>
+          <th style="text-align:right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in paths %}
+        <tr>
+          <td style="white-space:nowrap;"><span class="badge badge-outline badge-mono">{{ p.stable_path_id }}</span></td>
+          <td><strong>{{ p.start_principal.label }}</strong></td>
+          <td style="max-width:155px;">
+            <span class="mono" style="color:var(--text-primary); overflow-wrap:anywhere;">{{ p.target_asset.label }}</span>
+            <div style="font-size:0.71rem; color:var(--text-muted); line-height:1.25;">{{ p.target_asset.kind }}</div>
+          </td>
+          <td style="white-space:nowrap;"><span class="mono">{{ p.hops }} hop{% if p.hops != 1 %}s{% endif %}</span></td>
+          <td>
+            <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+              <strong class="mono" style="font-size:1rem; color:var(--severity-critical);">{{ p.risk.cybersight_risk_score if p.risk.cybersight_risk_score is defined else p.risk.veytrix_risk_score }}</strong>
+              <span class="badge badge-{{ p.risk.risk_category|lower }}">{{ p.risk.risk_category }}</span>
+            </div>
+          </td>
+          <td>
+            <span class="badge badge-{{ 'success' if p.feasibility == 'potential' else 'pending' }}">
+              {{ p.feasibility|capitalize }}
+            </span>
+          </td>
+          <td>
+            <span class="badge badge-{{ 'success' if p.validation_status == 'success' else 'outline' }}">
+              {{ p.validation_status|replace('_', ' ')|capitalize }}
+            </span>
+          </td>
+          <td>
+            {% if p.attack_techniques %}
+              <div style="display:flex; flex-wrap:wrap; gap:4px; max-width:130px;">
+                {% for t in p.attack_techniques[:2] %}
+                  <span class="badge badge-outline badge-mono" style="font-size:0.7rem;" title="{{ t.technique_name }}">{{ t.technique_id }}</span>
+                {% endfor %}
+                {% if p.attack_techniques|length > 2 %}
+                  <span class="badge badge-outline" style="font-size:0.7rem;">+{{ p.attack_techniques|length - 2 }}</span>
+                {% endif %}
+              </div>
+            {% else %}
+              <span style="font-size:0.75rem; color:var(--text-muted);">None mapped</span>
+            {% endif %}
+          </td>
+          <td style="text-align:right;">
+            <div style="display:inline-flex; gap:5px; flex-wrap:nowrap;">
+              <button class="btn btn-secondary btn-sm" style="padding:4px 8px;" onclick='showPathInspector({{ p|tojson|safe }})'>Steps</button>
+              <a href="{{ url_for('dashboard.attack_path_graph', path_id=p.path_id) }}" class="btn btn-primary btn-sm" style="padding:4px 9px;" title="Launch Interactive Step-Through Player">
+                Step-Through
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" style="text-align: center; color: var(--text-secondary); padding: 28px;">
+            No attack paths match the selected filter criteria.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Step-by-Step Path Modal Inspector -->
+<div class="modal-overlay" id="pathInspectorModal">
+  <div class="modal-box" style="max-width: 820px; background: var(--bg-surface-primary); border: 1px solid var(--border-default);">
+    <div class="modal-header" style="border-bottom: 1px solid var(--border-default); background: var(--bg-surface-secondary);">
+      <div>
+        <h2 class="card-title" style="margin:0;">Attack Chain Step Inspector</h2>
+        <span class="badge badge-outline badge-mono" id="inspPathId" style="margin-top:4px;"></span>
+      </div>
+      <button class="close-btn" onclick="closeModal('pathInspectorModal')" style="color:var(--text-muted);">&times;</button>
+    </div>
+    <div class="modal-body" style="padding: 20px; display: flex; flex-direction: column; gap: 16px;">
+      <!-- Path Summary Banner -->
+      <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:14px 18px; border-radius:var(--radius-md);">
+        <div>
+          <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">Attack Vector</div>
+          <div style="font-weight:700; font-size:1.05rem; color:var(--text-primary);" id="inspEndpoints"></div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">CyberSight Score</div>
+          <div style="font-size:1.3rem; font-weight:700;" id="inspScore"></div>
+        </div>
+      </div>
+
+      <!-- Step Chain -->
+      <div>
+        <label class="form-label" style="font-size:0.78rem; text-transform:uppercase; color:var(--text-muted); margin-bottom:8px;">Multi-Hop Execution Sequence</label>
+        <div id="inspStepChain" class="step-chain" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+
+      <!-- Prerequisites & Caveats -->
+      <div class="grid-2">
+        <div>
+          <label class="form-label" style="font-size:0.78rem; text-transform:uppercase; color:var(--text-muted);">Prerequisites</label>
+          <div id="inspPrereqs" style="font-size:0.83rem; color:var(--text-secondary); background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:10px 14px; border-radius:var(--radius-sm);"></div>
+        </div>
+        <div>
+          <label class="form-label" style="font-size:0.78rem; text-transform:uppercase; color:var(--text-muted);">Assumptions</label>
+          <div id="inspAssumptions" style="font-size:0.83rem; color:var(--text-secondary); background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:10px 14px; border-radius:var(--radius-sm);"></div>
+        </div>
+      </div>
+
+      <!-- MITRE ATT&CK Mapping -->
+      <div>
+        <label class="form-label" style="font-size:0.78rem; text-transform:uppercase; color:var(--text-muted);">Mapped ATT&amp;CK Techniques</label>
+        <div id="inspAttack" style="display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+    </div>
+    <div class="modal-footer" style="border-top: 1px solid var(--border-default); background: var(--bg-surface-secondary); display:flex; justify-content:space-between;">
+      <a id="inspPlayerLink" href="#" class="btn btn-primary btn-sm">Launch Step-Through Player ▶</a>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('pathInspectorModal')">Close</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function showPathInspector(path) {
+  document.getElementById('inspPathId').textContent = path.stable_path_id + ' (' + path.path_id + ')';
+  document.getElementById('inspEndpoints').innerHTML = '<span style="color:var(--accent-primary);">' + path.start_principal.label + '</span> ➔ <span style="color:var(--severity-critical);">' + path.target_asset.label + '</span>';
+
+  var score = (path.risk || {}).cybersight_risk_score !== undefined ? path.risk.cybersight_risk_score : ((path.risk || {}).veytrix_risk_score || '0.0');
+  var cat = (path.risk || {}).risk_category || 'Informational';
+  document.getElementById('inspScore').innerHTML = '<span class="mono" style="color:var(--severity-critical);">' + score + '</span> <span class="badge badge-' + cat.toLowerCase() + '">' + cat + '</span>';
+
+  // Render steps
+  var stepsHtml = '';
+  (path.steps || []).forEach(function(st, idx) {
+    var relName = (st.relationships && st.relationships[0]) ? st.relationships[0].edge_type : 'Connection';
+    stepsHtml += '<div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:10px 14px; border-radius:var(--radius-sm); display:flex; justify-content:space-between; align-items:center;">' +
+                 '  <div>' +
+                 '    <span class="mono" style="font-size:0.72rem; color:var(--accent-primary); font-weight:700;">STEP ' + (idx + 1) + '</span>' +
+                 '    <div style="font-weight:600; font-size:0.92rem; color:var(--text-primary); margin-top:2px;">' + st.from.label + ' <span style="color:var(--accent-primary);">➔</span> ' + st.to.label + '</div>' +
+                 '    <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">' + (st.note || 'Graph relationship traversal') + '</div>' +
+                 '  </div>' +
+                 '  <div style="text-align:right;">' +
+                 '    <span class="badge badge-outline badge-mono">' + relName + '</span>' +
+                 '  </div>' +
+                 '</div>';
+  });
+  document.getElementById('inspStepChain').innerHTML = stepsHtml || '<div style="color:var(--text-secondary);">No intermediate hops</div>';
+
+  // Prerequisites
+  var pReqHtml = '<ul style="margin-left:16px; padding:0; margin-top:0; margin-bottom:0;">';
+  (path.prerequisites || []).forEach(function(req) { pReqHtml += '<li style="margin-bottom:4px;">' + req + '</li>'; });
+  pReqHtml += '</ul>';
+  document.getElementById('inspPrereqs').innerHTML = pReqHtml;
+
+  // Assumptions
+  var pAssumpHtml = '<ul style="margin-left:16px; padding:0; margin-top:0; margin-bottom:0;">';
+  (path.unverified_assumptions || []).forEach(function(a) { pAssumpHtml += '<li style="margin-bottom:4px;">' + a + '</li>'; });
+  pAssumpHtml += '</ul>';
+  document.getElementById('inspAssumptions').innerHTML = pAssumpHtml;
+
+  // Attack Techniques
+  var attHtml = '';
+  (path.attack_techniques || []).forEach(function(t) {
+    attHtml += '<div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); border-radius:var(--radius-xs); padding:6px 10px; display:flex; justify-content:space-between; align-items:center;">' +
+               '  <div><strong class="mono" style="color:var(--accent-primary);">' + t.technique_id + '</strong> — <span style="color:var(--text-primary); font-size:0.85rem;">' + t.technique_name + '</span></div>' +
+               '  <span class="badge badge-outline">' + (t.confidence || 'LOW') + '</span>' +
+               '</div>';
+  });
+  document.getElementById('inspAttack').innerHTML = attHtml || '<span style="color:var(--text-muted); font-size:0.82rem;">No specific techniques mapped.</span>';
+
+  document.getElementById('inspPlayerLink').href = '/dashboard/attack-path-graph/' + encodeURIComponent(path.path_id);
+
+  openModal('pathInspectorModal');
+}
+</script>
+{% endblock %}

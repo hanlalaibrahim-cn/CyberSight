@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Investigation Center — CyberSight Security Console{% endblock %}
+{% block page_title %}Investigation Center &amp; Evidence Workflows{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Investigation Center</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3.evidence') }}" class="btn btn-secondary btn-sm">
+  Evidence Repository
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="content-container">
+
+  {% if message %}
+  <div class="alert alert-success" style="margin-bottom: 20px;">{{ message }}</div>
+  {% endif %}
+  {% if error %}
+  <div class="alert alert-error" style="margin-bottom: 20px;">{{ error }}</div>
+  {% endif %}
+
+  <!-- Create New Investigation Case Form -->
+  <div class="card" style="padding: 24px; margin-bottom: 24px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 16px;">
+      <h3 class="card-title" style="margin: 0;">Initiate Security Investigation Case</h3>
+      {% if current_user.is_readonly %}
+      <span class="badge badge-outline">Read-Only Mode (Modifications Restricted)</span>
+      {% endif %}
+    </div>
+    {% if not current_user.is_readonly %}
+    <form method="post" action="{{ url_for('stage3.investigation_center') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="create">
+      <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+        <div>
+          <label class="form-label" style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">Case Title</label>
+          <input type="text" name="title" class="form-input" placeholder="e.g. Investigation of Tier-0 GenericAll ACL exposure" required style="width: 100%;">
+        </div>
+        <div>
+          <label class="form-label" style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">Subject Type</label>
+          <select name="subject_type" class="form-select" style="width: 100%;">
+            <option value="Identity">Identity (User/Account)</option>
+            <option value="Asset">Asset (Computer/DC)</option>
+            <option value="Attack Path">Attack Path</option>
+            <option value="Security Finding">Security Finding</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">Subject Identifier</label>
+          <input type="text" name="subject_id" class="form-input" placeholder="e.g. lord.varys" required style="width: 100%;">
+        </div>
+        <div>
+          <label class="form-label" style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">Priority</label>
+          <select name="priority" class="form-select" style="width: 100%;">
+            <option value="Critical">Critical</option>
+            <option value="High" selected>High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-bottom: 16px;">
+        <label class="form-label" style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">Analyst Triage Note</label>
+        <textarea name="initial_note" class="form-input" rows="2" placeholder="Document hypothesis, linked findings, or evidence references..." style="width: 100%;"></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary" style="padding: 8px 20px; font-weight: 600;">
+        Create Investigation Case
+      </button>
+    </form>
+    {% else %}
+    <p style="margin:0; font-size:0.88rem; color:var(--text-secondary);">Case creation, assignment, evidence attachment, and status updates require Analyst or Administrator privileges.</p>
+    {% endif %}
+  </div>
+
+  <!-- Active Investigations List -->
+  <div style="display: flex; flex-direction: column; gap: 16px;">
+    {% for c in cases %}
+    <div class="card" style="padding: 24px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span class="badge badge-outline badge-mono" style="font-size: 0.85rem; color: var(--accent-primary);">{{ c.id }}</span>
+            <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin: 0;">{{ c.title }}</h3>
+          </div>
+          <div style="display: flex; gap: 8px; margin-top: 8px; font-size: 0.8rem; flex-wrap: wrap;">
+            <span class="badge badge-outline">Subject: {{ c.subject_type }} / <strong>{{ c.subject_id }}</strong></span>
+            <span class="badge badge-{{ c.priority|lower }}">{{ c.priority }}</span>
+            <span class="badge badge-{{ 'success' if c.status in ('Resolved', 'Closed') else ('info' if c.status == 'In Progress' else 'pending') }}">{{ c.status }}</span>
+            <span style="color: var(--text-muted); padding: 2px 4px;">Assigned: <strong>{{ c.assigned_analyst }}</strong> &bull; Opened: {{ c.created_at[:19]|replace('T', ' ') }} UTC</span>
+          </div>
+        </div>
+      </div>
+
+      {% if c.finding_ids or c.path_ids or c.evidence_refs %}
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; font-size:0.78rem;">
+        {% for fid in c.finding_ids %}
+        <span class="badge badge-outline badge-mono">Finding: {{ fid }}</span>
+        {% endfor %}
+        {% for pid in c.path_ids %}
+        <span class="badge badge-outline badge-mono">Path: {{ pid }}</span>
+        {% endfor %}
+        {% for ev in c.evidence_refs %}
+        <span class="badge badge-{{ 'success' if ev.verified else 'outline' }} badge-mono">
+          Evidence: {{ ev.evidence_id }}{% if ev.sha256 %} ({{ ev.sha256[:10] }}){% endif %}
+        </span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <!-- Notes History -->
+      {% if c.notes %}
+      <div style="background: var(--bg-surface-secondary); border-radius: var(--radius-sm); padding: 14px; margin-top: 12px; border: 1px solid var(--border-default);">
+        <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.04em;">Analyst Notes &amp; Findings</div>
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          {% for n in c.notes %}
+          <div style="font-size: 0.85rem; color: var(--text-secondary);">
+            <span class="mono" style="color: var(--accent-primary); font-size: 0.78rem;">[{{ n.timestamp[:19]|replace('T', ' ') }}]</span>
+            <strong style="color: var(--text-primary);">{{ n.analyst }}:</strong> {{ n.text }}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if not current_user.is_readonly %}
+      <!-- Analyst Case Actions -->
+      <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; padding-top:12px; border-top:1px solid var(--border-default); align-items:center;">
+        <form method="post" action="{{ url_for('stage3.investigation_center') }}" style="display:flex; gap:6px; align-items:center; flex:1; min-width:260px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="note">
+          <input type="hidden" name="case_id" value="{{ c.id }}">
+          <input type="text" name="note_text" class="form-input" placeholder="Append analyst note..." required style="flex:1;">
+          <button type="submit" class="btn btn-secondary btn-sm">Add Note</button>
+        </form>
+
+        <form method="post" action="{{ url_for('stage3.investigation_center') }}" style="display:flex; gap:6px; align-items:center;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="status">
+          <input type="hidden" name="case_id" value="{{ c.id }}">
+          <select name="status" class="form-select">
+            <option value="Open" {% if c.status == 'Open' %}selected{% endif %}>Open</option>
+            <option value="In Progress" {% if c.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+            <option value="Resolved" {% if c.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+            <option value="Closed" {% if c.status == 'Closed' %}selected{% endif %}>Closed</option>
+          </select>
+          <button type="submit" class="btn btn-secondary btn-sm">Update Status</button>
+        </form>
+
+        {% if c.status in ('Resolved', 'Closed') %}
+        <form method="post" action="{{ url_for('stage3.investigation_center') }}" style="display:inline;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="reopen">
+          <input type="hidden" name="case_id" value="{{ c.id }}">
+          <button type="submit" class="btn btn-primary btn-sm">Reopen Case</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <!-- Audit History -->
+      {% if c.audit_log %}
+      <div style="margin-top: 10px; font-size: 0.78rem; color: var(--text-muted);">
+        Audit Record: {{ c.audit_log|length }} action(s) logged. Last action: {{ c.audit_log[-1].action }} by {{ c.audit_log[-1].analyst }} at {{ c.audit_log[-1].timestamp[:19]|replace('T', ' ') }} UTC.
+      </div>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="card" style="padding: 32px; text-align: center; color: var(--text-secondary);">
+      <strong>No investigation cases recorded yet.</strong> Initiate a case above to track remediation triage, verified evidence links, and audit history.
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}

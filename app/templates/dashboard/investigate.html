@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% block title %}Principal Investigation — CyberSight Security Console{% endblock %}
+{% block breadcrumb %}Principal Investigation{% endblock %}
+{% block page_title %}Principal Security Investigation{% endblock %}
+
+{% block extra_head %}
+<script src="{{ url_for('static', filename='js/cytoscape.min.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+<!-- Search & Filter Card -->
+<div class="card" style="margin-bottom: 20px;">
+  <form method="get" action="{{ url_for('dashboard.investigate') }}" style="display: flex; gap: 12px; align-items: center;">
+    <input type="text" name="q" class="form-input" placeholder="Search by username, sAMAccountName, SID, or display name..." value="{{ query }}" style="flex: 1;" required>
+    <button type="submit" class="btn btn-primary">Investigate Principal</button>
+    {% if query or node_id %}
+    <a href="{{ url_for('dashboard.investigate') }}" class="btn btn-secondary">Clear</a>
+    {% endif %}
+  </form>
+</div>
+
+<!-- Search Results if any -->
+{% if results %}
+<div class="card card-table" style="margin-bottom: 20px;">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Search Results for "{{ query }}"</h2>
+      <p class="card-desc">Matching Active Directory principals and objects identified in the evidence graph</p>
+    </div>
+    <span class="badge badge-outline">{{ results|length }} Matches</span>
+  </div>
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Display Label</th>
+          <th>Object Name</th>
+          <th>Type</th>
+          <th>Identifier</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in results %}
+        <tr>
+          <td><strong>{{ r.label }}</strong></td>
+          <td>{{ r.name or '—' }}</td>
+          <td><span class="badge badge-outline">{{ r.node_type|replace('_', ' ')|capitalize }}</span></td>
+          <td><span class="mono" style="font-size: 0.78rem;">{{ r.node_id }}</span></td>
+          <td>
+            <a href="{{ url_for('dashboard.investigate', node_id=r.node_id) }}" class="btn btn-secondary btn-sm">Inspect Profile</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% elif query and not results %}
+<div class="alert alert-info">
+  No principals matching "{{ query }}" found in the evidence graph.
+</div>
+{% endif %}
+
+<!-- Full Principal Investigation Profile -->
+{% if inv_data %}
+{% set node = inv_data.node %}
+<div class="grid-3" style="margin-bottom: 20px;">
+  <!-- Profile summary card -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">{{ node.label }}</h2>
+      <span class="badge badge-outline">{{ node.node_type|replace('_', ' ')|capitalize }}</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px; font-size: 0.85rem;">
+      <div>
+        <label class="form-label">Full Name</label>
+        <div>{{ node.name or node.label }}</div>
+      </div>
+      <div>
+        <label class="form-label">SID / Identifier</label>
+        <div class="mono" style="font-size: 0.75rem; word-break: break-all; background: var(--bg-surface-secondary); border: 1px solid var(--border-default); padding: 4px 6px; border-radius: 2px;">
+          {{ node.sid or node.node_id }}
+        </div>
+      </div>
+      <div>
+        <label class="form-label">Distinguished Name</label>
+        <div class="mono" style="font-size: 0.75rem; word-break: break-all;">{{ node.dn or 'N/A' }}</div>
+      </div>
+      <div style="display: flex; gap: 12px; margin-top: 8px;">
+        <div>
+          <span class="mono" style="font-weight: 700; font-size: 1.1rem;">{{ inv_data.incoming_count }}</span>
+          <div style="font-size: 0.72rem; color: var(--text-secondary);">INCOMING EDGES</div>
+        </div>
+        <div style="border-left: 1px solid var(--border-default);"></div>
+        <div>
+          <span class="mono" style="font-weight: 700; font-size: 1.1rem;">{{ inv_data.outgoing_count }}</span>
+          <div style="font-size: 0.72rem; color: var(--text-secondary);">OUTGOING EDGES</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Findings analysis -->
+  <div class="card" style="grid-column: span 2;">
+    <div class="card-header">
+      <h2 class="card-title">Security &amp; Privilege Findings</h2>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      {% if inv_data.findings.direct_da_membership %}
+      <div style="background: var(--bg-surface-secondary); border: 1px solid var(--severity-critical); border-left-width: 4px; padding: 10px 14px; border-radius: var(--radius-sm);">
+        <strong style="color: var(--severity-critical);">Direct Domain Admin Group Membership</strong>
+        <p style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 2px;">This principal is a direct member of Domain Admins or Enterprise Admins.</p>
+      </div>
+      {% endif %}
+
+      {% if inv_data.findings.potential_privilege_escalation %}
+      <div style="background: var(--bg-surface-secondary); border: 1px solid var(--severity-high); border-left-width: 4px; padding: 10px 14px; border-radius: var(--radius-sm);">
+        <strong style="color: var(--severity-high);">Potential Privilege Escalation ACL Rights ({{ inv_data.findings.potential_privilege_escalation|length }})</strong>
+        <div style="font-size: 0.82rem; margin-top: 4px;">
+          {% for f in inv_data.findings.potential_privilege_escalation[:4] %}
+          <div>• Holds <strong>{{ f.right }}</strong> on <span class="mono">{{ f.target.label }}</span></div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if inv_data.findings.admin_access %}
+      <div style="background: var(--bg-surface-secondary); border: 1px solid var(--border-default); border-left-width: 4px; padding: 10px 14px; border-radius: var(--radius-sm);">
+        <strong>Observed Administrative Rights (AdminTo)</strong>
+        <div style="font-size: 0.82rem; margin-top: 4px;">
+          {% for f in inv_data.findings.admin_access %}
+          <div>• Administrator on <span class="mono">{{ f.target.label }}</span></div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if not inv_data.findings.direct_da_membership and not inv_data.findings.potential_privilege_escalation and not inv_data.findings.admin_access %}
+      <div style="color: var(--text-secondary); font-size: 0.85rem; padding: 12px 0;">
+        No critical Active Directory privilege escalation ACEs or direct DA memberships observed for this principal.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Principal Neighborhood Graph -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Neighborhood Relationship Graph</h2>
+    <span class="mono" style="font-size:0.8rem; color:var(--text-secondary);">Direct Inbound &amp; Outbound Connections</span>
+  </div>
+  <div style="height: 480px; width: 100%; position: relative; background: var(--surface); border: 1px solid var(--border-default); border-radius: var(--radius-sm);" id="cyInvestigate"></div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if inv_data %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var graphData = {{ inv_data.graph|tojson|safe }};
+  var cyNodes = (graphData.nodes || []).map(function(n) {
+    return {
+      data: {
+        id: n.id,
+        label: n.label,
+        type: n.type,
+        isCenter: n.is_center
+      }
+    };
+  });
+
+  var cyEdges = (graphData.edges || []).map(function(e) {
+    return {
+      data: {
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        label: e.label,
+        right: e.right
+      }
+    };
+  });
+
+  cytoscape({
+    container: document.getElementById('cyInvestigate'),
+    elements: { nodes: cyNodes, edges: cyEdges },
+    style: [
+      {
+        selector: 'node',
+        style: {
+          'label': 'data(label)',
+          'font-family': 'Inter, sans-serif',
+          'font-size': '10px',
+          'text-valign': 'bottom',
+          'text-margin-y': '5px',
+          'color': '#171717',
+          'background-color': '#8D8278',
+          'width': '32px',
+          'height': '32px'
+        }
+      },
+      {
+        selector: 'node[?isCenter]',
+        style: {
+          'background-color': '#171717',
+          'width': '42px',
+          'height': '42px',
+          'border-width': '3px',
+          'border-color': '#8D8278'
+        }
+      },
+      {
+        selector: 'node[type = "user"]',
+        style: { 'background-color': '#4A6B82', 'shape': 'ellipse' }
+      },
+      {
+        selector: 'node[type = "group"]',
+        style: { 'background-color': '#1E6634', 'shape': 'round-rectangle' }
+      },
+      {
+        selector: 'node[type = "computer"]',
+        style: { 'background-color': '#A85A20', 'shape': 'rectangle' }
+      },
+      {
+        selector: 'edge',
+        style: {
+          'width': '1.5px',
+          'line-color': '#AAA198',
+          'target-arrow-color': '#8D8278',
+          'target-arrow-shape': 'triangle',
+          'curve-style': 'bezier',
+          'label': 'data(label)',
+          'font-family': 'JetBrains Mono, monospace',
+          'font-size': '8px',
+          'color': '#5C5752'
+        }
+      }
+    ],
+    layout: {
+      name: 'concentric',
+      concentric: function(node) { return node.data('isCenter') ? 2 : 1; },
+      levelWidth: function() { return 1; },
+      padding: 30
+    }
+  });
+});
+</script>
+{% endif %}
+{% endblock %}

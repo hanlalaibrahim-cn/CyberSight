@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Compliance Baselines — CyberSight Security Console{% endblock %}
+{% block page_title %}Security Baselines &amp; Compliance Mapping{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Compliance</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3_api.api_compliance_framework', framework_name=active_framework) }}?export=1" class="btn btn-secondary btn-sm" target="_blank">
+  Export Evidence JSON
+</a>
+<a href="{{ url_for('stage3.reports') }}" class="btn btn-primary btn-sm">
+  Assessment Reports
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="content-container">
+
+  <!-- Framework Selection Cards -->
+  <div class="kpi-grid">
+    {% for fw_name, fw in compliance.summary.items() %}
+    <a href="{{ url_for('stage3.compliance_dashboard', framework=fw_name) }}" style="text-decoration: none;">
+      <div class="kpi-card" style="border: 1px solid {% if fw_name == active_framework %}var(--accent-primary); box-shadow: 0 0 12px var(--accent-primary-glow); border-left: 3px solid var(--accent-primary);{% else %}var(--border-default);{% endif %} transition: all 0.2s;">
+        <div class="kpi-label" style="color: {% if fw_name == active_framework %}var(--accent-primary){% else %}var(--text-muted){% endif %};">{{ fw_name }}</div>
+        <div class="kpi-value" style="color: {% if fw.compliance_percentage >= 70 %}var(--severity-low){% elif fw.compliance_percentage >= 40 %}var(--severity-medium){% else %}var(--severity-critical){% endif %}; margin-top: 4px;">
+          {{ fw.compliance_percentage }}%
+        </div>
+        <div class="kpi-sub" style="margin-top: 4px;">
+          {{ fw.compliant }} Pass / {{ fw.partially_compliant }} Partial / {{ fw.non_compliant }} Fail
+        </div>
+        <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">
+          {{ fw.not_assessed }} Not Assessed &bull; {{ fw.not_applicable }} N/A
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+
+  <!-- Selected Framework Detail Table -->
+  {% set current_fw = compliance.summary.get(active_framework, {}) %}
+  <div class="card card-table">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">{{ current_fw.version or active_framework }}</h3>
+        <p class="card-desc">
+          Evidence-driven compliance evaluation derived strictly from collected Active Directory, firewall, SMB, Defender, and network scan telemetry. Evaluated {{ current_fw.evaluated_at[:19]|replace('T', ' ') if current_fw.evaluated_at else '' }} UTC.
+        </p>
+      </div>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <span class="badge badge-success">{{ current_fw.compliant }} Compliant</span>
+        <span class="badge badge-medium">{{ current_fw.partially_compliant }} Partially Compliant</span>
+        <span class="badge badge-critical">{{ current_fw.non_compliant }} Non-Compliant</span>
+        <span class="badge badge-outline">{{ current_fw.not_assessed }} Not Assessed</span>
+        <span class="badge badge-outline">{{ current_fw.not_applicable }} N/A</span>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 120px;">Control ID</th>
+            <th style="width: 150px;">Status</th>
+            <th>Title &amp; Requirement</th>
+            <th>Observed Evidence &amp; Source</th>
+            <th>Remediation Guidance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in current_fw.controls %}
+          <tr>
+            <td><strong class="mono" style="color: var(--accent-primary);">{{ c.control_id }}</strong></td>
+            <td>
+              <span class="badge badge-{{ 'success' if c.status == 'Compliant' else ('medium' if c.status == 'Partially Compliant' else ('critical' if c.status == 'Non-Compliant' else 'outline')) }}">
+                {{ c.status }}
+              </span>
+            </td>
+            <td>
+              <div style="font-weight: 700; color: var(--text-primary);">{{ c.title }}</div>
+              <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">{{ c.requirement }}</div>
+              {% if c.related_finding_ids %}
+              <div style="margin-top: 4px;">
+                {% for fid in c.related_finding_ids[:4] %}
+                <span class="badge badge-outline badge-mono" style="font-size: 0.7rem;">{{ fid }}</span>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </td>
+            <td style="color: var(--text-secondary); font-size: 0.82rem;">
+              <div>{{ c.evidence }}</div>
+              {% if c.evidence_sources %}
+              <div class="mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">
+                Sources: {{ c.evidence_sources|join(', ') }}
+              </div>
+              {% endif %}
+              {% if c.compensating_controls %}
+              <div style="font-size: 0.76rem; color: var(--accent-primary); margin-top: 4px;">
+                Compensating: {{ c.compensating_controls|join('; ') }}
+              </div>
+              {% endif %}
+            </td>
+            <td style="color: var(--accent-secondary); font-size: 0.82rem;">{{ c.remediation }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

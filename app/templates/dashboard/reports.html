@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+{% block title %}Security Assessment Reports — CyberSight Security Console{% endblock %}
+{% block page_title %}Security Assessment &amp; Evidence Reports{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Assessment Reports</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3.compliance_dashboard') }}" class="btn btn-secondary btn-sm">
+  Compliance Baselines
+</a>
+{% endblock %}
+
+{% block content %}
+{% if message %}
+<div class="alert alert-success" style="margin-bottom: 16px;">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-error" style="margin-bottom: 16px;">{{ error }}</div>
+{% endif %}
+
+<!-- Enterprise PDF Report Studio Banner -->
+<div class="card" style="margin-bottom: 20px;">
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px;">
+    <div>
+      <h2 class="card-title">Enterprise PDF Report Generation Studio</h2>
+      <p class="card-desc">A4 corporate security assessments compiled with ReportLab, embedded attack-graph topology diagrams, TOC, and SHA-256 verification</p>
+    </div>
+    {% if current_user.is_admin %}
+    <form method="post" action="{{ url_for('stage3.reports') }}" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="generate_pdf">
+      <select name="profile_id" class="form-select" style="min-width:260px;">
+        {% for prof in pdf_profiles %}
+        <option value="{{ prof.id }}">{{ prof.title }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary">
+        Generate PDF Assessment Report
+      </button>
+    </form>
+    {% else %}
+    <span class="badge badge-outline">PDF Generation Restricted to Administrators</span>
+    {% endif %}
+  </div>
+</div>
+
+<!-- PDF Reports Archive -->
+<div class="card card-table" style="margin-bottom: 24px;">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Compiled PDF Deliverables Archive</h2>
+      <p class="card-desc">SHA-256 attested enterprise PDF reports stored securely in reports/</p>
+    </div>
+    <span class="mono" style="font-size:0.8rem; color:var(--text-muted);">reports/pdf_manifest.json</span>
+  </div>
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Report ID / Profile</th>
+          <th>File &amp; Pages</th>
+          <th>QA / SHA-256</th>
+          <th>Generated (UTC)</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pdf in pdf_reports %}
+        <tr>
+          <td>
+            <div><strong class="mono" style="color:var(--accent-primary); font-size:0.8rem;">{{ pdf.report_id }}</strong></div>
+            <div style="margin-top:3px;"><span class="badge badge-outline" style="font-size:0.72rem;">{{ pdf.profile_id|replace('_', ' ')|title }}</span></div>
+          </td>
+          <td>
+            <div class="mono" style="font-size:0.74rem; color:var(--text-secondary); max-width:260px; overflow-wrap:anywhere;">{{ pdf.filename }}</div>
+            <div class="mono" style="font-size:0.72rem; color:var(--text-muted); margin-top:2px;">{{ pdf.page_count }} pages</div>
+          </td>
+          <td>
+            <div>
+              <span class="badge badge-{{ 'success' if pdf.qa_passed else 'critical' }}" style="font-size:0.72rem;">
+                {{ 'QA Verified' if pdf.qa_passed else 'QA Warning' }}
+              </span>
+            </div>
+            <div class="mono" style="font-size:0.72rem; color:var(--text-muted); margin-top:3px;" title="{{ pdf.sha256 }}">{{ pdf.sha256[:12] }}</div>
+          </td>
+          <td style="color:var(--text-secondary); font-size:0.8rem; white-space:nowrap;">{{ pdf.generated_at[:16]|replace('T', ' ') if pdf.generated_at else 'N/A' }}</td>
+          <td style="white-space:nowrap;">
+            <div style="display:flex; gap:6px; align-items:center;">
+              <a href="{{ url_for('stage3_api.report_pdf_download', report_id=pdf.report_id) }}" class="btn btn-primary btn-sm">Download PDF</a>
+              <a href="{{ url_for('stage3_api.report_pdf_verify', report_id=pdf.report_id) }}" class="btn btn-secondary btn-sm" target="_blank">Verify Hash</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" style="text-align:center; color:var(--text-secondary); padding:24px;">
+            No PDF deliverables archived yet. Select a profile above and click <strong>Generate PDF Assessment Report</strong>.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- JSON Report Generation Action Banner -->
+<div class="card" style="margin-bottom: 20px;">
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px;">
+    <div>
+      <h2 class="card-title">Structured JSON Security Assessment Report</h2>
+      <p class="card-desc">Comprehensive 12-section machine-readable JSON assessment compiled directly from evidence graph analysis</p>
+    </div>
+    {% if current_user.is_admin %}
+    <form method="post" action="{{ url_for('stage3.reports') }}" style="margin:0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="generate">
+      <button type="submit" class="btn btn-primary">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+        Generate New Assessment Report
+      </button>
+    </form>
+    {% else %}
+    <span class="badge badge-outline">Report Generation Restricted to Administrators</span>
+    {% endif %}
+  </div>
+</div>
+
+{% if current_report %}
+<!-- Full Report View -->
+<div class="card" style="margin-bottom: 24px;">
+  <div class="card-header">
+    <div>
+      <div style="font-size:0.75rem; color:var(--accent-primary); text-transform:uppercase; font-weight:700; letter-spacing:0.04em;">Report Artifact</div>
+      <h2 class="card-title" style="font-size:1.3rem; margin-top:2px;">{{ current_report.report_id }}</h2>
+      <div style="font-size:0.8rem; color:var(--text-muted); margin-top:4px;">
+        Generated {{ current_report.generated_at[:19]|replace('T', ' ') }} UTC by <strong>{{ current_report.generated_by }}</strong> | Target Domain: <strong class="mono" style="color:var(--text-primary);">{{ current_report.domain }}</strong>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <a href="{{ url_for('api.report_detail' if false else 'stage3_api.report_detail', report_id=current_report.report_id) }}" class="btn btn-secondary btn-sm" target="_blank">Download JSON</a>
+      <a href="{{ url_for('stage3.reports') }}" class="btn btn-secondary btn-sm">Close Viewer</a>
+    </div>
+  </div>
+
+  <!-- Section 1: Executive Summary -->
+  <div style="padding: 18px 0; border-bottom: 1px solid var(--border-default);">
+    <h3 style="font-size: 1.15rem; color: var(--text-primary); margin-bottom: 8px;">{{ current_report.sections.executive_summary.title }}</h3>
+    <p style="font-size: 0.9rem; line-height: 1.6; color: var(--text-secondary); margin-bottom: 12px;">
+      {{ current_report.sections.executive_summary.summary }}
+    </p>
+    <div>
+      <strong style="font-size: 0.85rem; color: var(--text-primary);">Key Discovered Risks:</strong>
+      <ul style="margin-left: 20px; margin-top: 6px; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5;">
+        {% for kf in current_report.sections.executive_summary.key_findings %}
+        <li>{{ kf }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <!-- Section 2: Environment Overview -->
+  <div style="padding: 18px 0; border-bottom: 1px solid var(--border-default);">
+    <h3 style="font-size: 1.15rem; color: var(--text-primary); margin-bottom: 12px;">{{ current_report.sections.environment_overview.title }}</h3>
+    <div class="grid-3" style="margin-bottom: 12px;">
+      <div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:12px 16px; border-radius:var(--radius-sm);">
+        <div class="stat-label">Active Directory Domain</div>
+        <div class="mono" style="font-weight:700; color:var(--text-primary); margin-top:4px;">{{ current_report.sections.environment_overview.domain }}</div>
+      </div>
+      <div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:12px 16px; border-radius:var(--radius-sm);">
+        <div class="stat-label">Primary Domain Controller</div>
+        <div class="mono" style="font-weight:600; font-size:0.85rem; color:var(--accent-primary); margin-top:4px;">{{ current_report.sections.environment_overview.domain_controller }}</div>
+      </div>
+      <div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:12px 16px; border-radius:var(--radius-sm);">
+        <div class="stat-label">Graph Dimensions</div>
+        <div class="mono" style="font-weight:700; color:var(--text-primary); margin-top:4px;">{{ current_report.sections.environment_overview.graph_nodes }} Nodes / {{ current_report.sections.environment_overview.graph_edges }} Edges</div>
+      </div>
+    </div>
+    <p style="font-size:0.83rem; color:var(--text-muted); line-height:1.4;">
+      {{ current_report.sections.environment_overview.data_collection_note }}
+    </p>
+  </div>
+
+  <!-- Section 3: Vulnerability & Weakness Assessment -->
+  <div style="padding: 18px 0; border-bottom: 1px solid var(--border-default);">
+    <h3 style="font-size: 1.15rem; color: var(--text-primary); margin-bottom: 8px;">{{ current_report.sections.vulnerability_assessment.title }}</h3>
+    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">
+      {{ current_report.sections.vulnerability_assessment.limitation }}
+    </p>
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Finding ID</th>
+            <th>Title</th>
+            <th>Severity</th>
+            <th>Confidence</th>
+            <th>Type</th>
+            <th>Remediation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in current_report.sections.vulnerability_assessment.findings %}
+          <tr>
+            <td><span class="badge badge-outline badge-mono">{{ f.finding_id }}</span></td>
+            <td><strong style="color:var(--text-primary);">{{ f.title }}</strong></td>
+            <td><span class="badge badge-{{ f.severity|lower }}">{{ f.severity|capitalize }}</span></td>
+            <td><span class="badge badge-outline">{{ f.confidence|capitalize }}</span></td>
+            <td><span class="badge badge-outline">{{ f.finding_type|replace('_', ' ') }}</span></td>
+            <td style="font-size:0.8rem; color:var(--text-secondary); max-width:280px;">{{ f.remediation }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Section 7: Highest-Priority Attack Paths -->
+  <div style="padding: 18px 0; border-bottom: 1px solid var(--border-default);">
+    <h3 style="font-size: 1.15rem; color: var(--text-primary); margin-bottom: 8px;">{{ current_report.sections.highest_priority_paths.title }}</h3>
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Path ID</th>
+            <th>Start Principal</th>
+            <th>Target Asset</th>
+            <th>Hops</th>
+            <th>Score</th>
+            <th>Category</th>
+            <th>Feasibility</th>
+            <th>ATT&amp;CK</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in current_report.sections.highest_priority_paths.paths %}
+          <tr>
+            <td><span class="badge badge-outline badge-mono">{{ p.stable_path_id }}</span></td>
+            <td><strong>{{ p.start }}</strong></td>
+            <td><span class="mono" style="color:var(--text-primary);">{{ p.target }}</span></td>
+            <td><span class="mono">{{ p.hops }}</span></td>
+            <td><strong class="mono" style="font-size:1.05rem; color:var(--severity-critical);">{{ p.risk_score }}</strong></td>
+            <td><span class="badge badge-{{ p.risk_category|lower }}">{{ p.risk_category }}</span></td>
+            <td><span class="badge badge-outline">{{ p.feasibility|capitalize }}</span></td>
+            <td>
+              {% for t in p.attack_techniques[:3] %}
+                <span class="badge badge-outline badge-mono">{{ t }}</span>
+              {% endfor %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Section 11: Remediation -->
+  <div style="padding: 18px 0; border-bottom: 1px solid var(--border-default);">
+    <h3 style="font-size: 1.15rem; color: var(--text-primary); margin-bottom: 12px;">{{ current_report.sections.remediation.title }}</h3>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      {% for rem in current_report.sections.remediation.recommendations %}
+      <div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:12px 16px; border-radius:var(--radius-sm); display:flex; justify-content:space-between; align-items:flex-start;">
+        <div>
+          <div style="font-weight:700; font-size:0.9rem; color:var(--text-primary); margin-bottom:2px;">{{ rem.finding }}</div>
+          <div style="font-size:0.83rem; color:var(--text-secondary);">{{ rem.recommendation }}</div>
+        </div>
+        <span class="badge badge-{{ rem.priority|lower }}" style="margin-left:12px;">{{ rem.priority|upper }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Section 12: Assessment Limitations -->
+  <div style="padding: 18px 0 0 0;">
+    <h3 style="font-size: 1.15rem; color: var(--text-primary); margin-bottom: 8px;">{{ current_report.sections.limitations.title }}</h3>
+    <ul style="margin-left: 20px; font-size: 0.83rem; color: var(--text-muted); line-height: 1.6;">
+      {% for lim in current_report.sections.limitations.limitations %}
+      <li>{{ lim }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
+
+<!-- Available Reports List -->
+<div class="card card-table">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Generated Assessment Reports Repository</h2>
+      <p class="card-desc">Audit archive of compiled CyberSight assessment reports</p>
+    </div>
+    <span class="mono" style="font-size:0.8rem; color:var(--text-muted);">output/attack_graph/reports/</span>
+  </div>
+
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Report ID</th>
+          <th>Generated Timestamp</th>
+          <th>Generated By</th>
+          <th>Domain</th>
+          <th>Filename</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rpt in reports %}
+        <tr>
+          <td><strong class="mono" style="color:var(--accent-primary);">{{ rpt.report_id }}</strong></td>
+          <td style="color:var(--text-secondary);">{{ rpt.generated_at[:19]|replace('T', ' ') if rpt.generated_at else 'N/A' }} UTC</td>
+          <td>{{ rpt.generated_by }}</td>
+          <td><span class="mono">{{ rpt.domain }}</span></td>
+          <td><span class="mono" style="font-size:0.78rem; color:var(--text-muted);">{{ rpt.filename }}</span></td>
+          <td>
+            <a href="{{ url_for('stage3.reports', report_id=rpt.report_id) }}" class="btn btn-secondary btn-sm">Inspect Report</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 28px;">
+            No reports generated yet. Click <strong>Generate New Assessment Report</strong> above to compile findings and attack paths.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

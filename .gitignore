@@ -1,0 +1,48 @@
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+
+# Local Python environments and caches
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Collected Active Directory / lab data (never commit real assessments)
+raw/
+processed/
+unified_graph_validation2/
+intelligence/
+data/*
+!data/.gitkeep
+
+# Runtime state and generated artifacts
+output/
+reports/*
+!reports/.gitkeep
+logs/
+*.log
+*.tmp
+*.sqlite
+*.sqlite3
+*.db
+*.pdf
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

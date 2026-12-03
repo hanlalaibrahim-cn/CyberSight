@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Detection Engineering — CyberSight Security Console{% endblock %}
+{% block page_title %}Detection Engineering &amp; SOC Telemetry Studio{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Detection Engineering</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3_api.api_detection_export', format='yaml') }}" class="btn btn-secondary btn-sm" target="_blank">
+  Export Sigma YAML
+</a>
+<a href="{{ url_for('stage3.remediation_center') }}" class="btn btn-secondary btn-sm">
+  Remediation Center
+</a>
+<a href="{{ url_for('dashboard.attack_matrix') }}" class="btn btn-primary btn-sm">
+  MITRE ATT&amp;CK Matrix
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="content-container">
+
+  <!-- Overview Metrics -->
+  <div class="kpi-grid">
+    <div class="kpi-card accent-primary">
+      <div class="kpi-label">Detection Rules</div>
+      <div class="kpi-value">{{ summary.total_rules }}</div>
+      <div class="kpi-sub">Production-Ready Signatures</div>
+    </div>
+    <div class="kpi-card accent-critical">
+      <div class="kpi-label">Tier-0 Lateral Rules</div>
+      <div class="kpi-value">{{ summary.by_severity.get('Critical', 0) + summary.by_severity.get('High', 0) }}</div>
+      <div class="kpi-sub">Critical &amp; High Severity</div>
+    </div>
+    <div class="kpi-card accent-primary">
+      <div class="kpi-label">Log Sources</div>
+      <div class="kpi-value">{{ summary.by_data_source|length }}</div>
+      <div class="kpi-sub">Windows Security &amp; Sysmon</div>
+    </div>
+    <div class="kpi-card accent-primary">
+      <div class="kpi-label">SIEM Dialects</div>
+      <div class="kpi-value">4</div>
+      <div class="kpi-sub">Sigma, Splunk, Sentinel, Elastic</div>
+    </div>
+  </div>
+
+  <!-- Detection Rule Cards -->
+  <div style="display: flex; flex-direction: column; gap: 20px;">
+    {% for det in detections %}
+    <div class="card" style="padding: 24px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span class="badge badge-outline badge-mono" style="font-size: 0.85rem; color: var(--accent-primary);">{{ det.id }}</span>
+            <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin: 0;">{{ det.name }}</h2>
+          </div>
+          <div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+            <span class="badge badge-outline" style="font-size: 0.78rem;">ATT&amp;CK: {{ det.technique_id }} ({{ det.technique_name }})</span>
+            <span class="badge badge-outline" style="font-size: 0.78rem;">Source: {{ det.data_source }}</span>
+            <span class="badge badge-{{ det.severity|lower }}" style="font-size: 0.78rem;">{{ det.severity }} Severity</span>
+            <span class="badge badge-{{ 'success' if det.sigma_valid else 'critical' }}" style="font-size: 0.78rem;">
+              {{ 'PyYAML Schema Valid' if det.sigma_valid else 'YAML Invalid' }}
+            </span>
+            {% if det.fixture_evaluation %}
+            <span class="badge badge-{{ 'success' if det.fixture_evaluation.all_fixtures_passed else 'critical' }}" style="font-size: 0.78rem;">
+              Fixture Tests: TP {{ det.fixture_evaluation.true_positives }} / FP {{ det.fixture_evaluation.false_positives }} (v{{ det.version }})
+            </span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <p style="color: var(--text-secondary); font-size: 0.92rem; line-height: 1.5; margin-bottom: 16px;">{{ det.description }}</p>
+
+      <!-- Sigma YAML Box (Deep-Slate Syntax Panel) -->
+      <div class="code-container-slate">
+        <div class="code-header-slate">
+          <span class="code-title-slate">Sigma Standard Rule (YAML)</span>
+          <button type="button" class="btn btn-secondary btn-sm copy-btn" data-target="sigma-{{ det.id }}" style="padding: 3px 10px; font-size: 0.75rem; background: #1C2A3E; color: #E6EDF7; border-color: #2F4563;">
+            Copy Rule
+          </button>
+        </div>
+        <pre id="sigma-{{ det.id }}" class="code-content-slate">{{ det.sigma_rule }}</pre>
+      </div>
+
+      <!-- SIEM Queries Grid -->
+      <div class="grid-2" style="margin-bottom: 16px;">
+        <div style="background: var(--bg-surface-secondary); border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span style="font-weight: 700; font-size: 0.8rem; color: var(--accent-secondary); text-transform: uppercase;">Splunk SPL Query</span>
+            <button type="button" class="btn btn-secondary btn-sm copy-btn" data-target="splunk-{{ det.id }}" style="padding: 2px 8px; font-size: 0.72rem;">Copy</button>
+          </div>
+          <code id="splunk-{{ det.id }}" style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-primary); word-break: break-all; display: block;">{{ det.splunk_spl }}</code>
+        </div>
+        <div style="background: var(--bg-surface-secondary); border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span style="font-weight: 700; font-size: 0.8rem; color: var(--accent-secondary); text-transform: uppercase;">Microsoft Sentinel KQL Query</span>
+            <button type="button" class="btn btn-secondary btn-sm copy-btn" data-target="sentinel-{{ det.id }}" style="padding: 2px 8px; font-size: 0.72rem;">Copy</button>
+          </div>
+          <code id="sentinel-{{ det.id }}" style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-primary); word-break: break-all; display: block;">{{ det.sentinel_kql }}</code>
+        </div>
+      </div>
+
+      <!-- Operational Guidance -->
+      <div class="grid-2" style="font-size: 0.85rem;">
+        <div style="background: var(--bg-surface-secondary); border-left: 3px solid var(--severity-medium); padding: 12px 14px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;">
+          <strong style="color: var(--severity-medium);">False Positive Considerations:</strong>
+          <div style="color: var(--text-secondary); margin-top: 4px; line-height: 1.4;">{{ det.false_positive_notes }}</div>
+        </div>
+        <div style="background: var(--bg-surface-secondary); border-left: 3px solid var(--severity-low); padding: 12px 14px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;">
+          <strong style="color: var(--severity-low);">Validation Procedure:</strong>
+          <div style="color: var(--text-secondary); margin-top: 4px; line-height: 1.4;">{{ det.validation_procedure }}</div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.copy-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var targetId = btn.getAttribute('data-target');
+      var el = document.getElementById(targetId);
+      if (!el) return;
+      var text = el.getAttribute('data-raw') || el.innerText || el.textContent;
+      navigator.clipboard.writeText(text).then(function() {
+        if (window.CyberSight && window.CyberSight.toast) {
+          CyberSight.toast('Copied detection syntax to clipboard', 'success');
+        }
+        var origText = btn.textContent;
+        btn.textContent = '✓ Copied';
+        setTimeout(function() { btn.textContent = origText; }, 2000);
+      }).catch(function(err) {
+        console.error('Clipboard error:', err);
+      });
+    });
+  });
+});
+</script>
+{% endblock %}

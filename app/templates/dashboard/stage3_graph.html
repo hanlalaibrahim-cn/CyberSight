@@ -1,0 +1,812 @@
+{% extends "base.html" %}
+{% block title %}Attack Graph Explorer — CyberSight Security Console{% endblock %}
+{% block page_title %}Active Directory Graph Intelligence Workspace{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Attack Graph</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3.attack_paths') }}" class="btn btn-secondary btn-sm" style="display:inline-flex; align-items:center; gap:6px;">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.955 11.955 0 003 12c0 6.627 5.373 12 12 12s12-5.373 12-12c0-2.18-.586-4.224-1.598-6A11.955 11.955 0 0112 3z"/></svg>
+  Attack Paths
+</a>
+<button class="btn btn-primary btn-sm" id="btnFitTop" style="display:inline-flex; align-items:center; gap:6px;">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15m11.25 5.25h-4.5m4.5 0v-4.5m0 4.5L15 15m5.25-11.25h-4.5m4.5 0v4.5m0-4.5L15 9"/></svg>
+  Fit View
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Top Control Bar Card -->
+<div class="card" style="padding: 14px 20px; margin-bottom: 16px;">
+  <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+    
+    <!-- Mode Selector & Overview Description -->
+    <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+      <div style="display: flex; flex-direction: column; gap: 3px;">
+        <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);">Analytical Mode</span>
+        <select id="graphModeSelect" class="form-select" style="font-weight: 600; min-width: 250px; height: 38px;">
+          <option value="overview" selected>1. Active Directory Overview</option>
+          <option value="acls">2. Dangerous ACL Analysis</option>
+          <option value="adcs">3. ADCS Attack Graph</option>
+          <option value="paths">4. Candidate Attack Paths</option>
+          <option value="complete">5. Complete Environment Telemetry</option>
+        </select>
+      </div>
+
+      <div style="border-left: 1px solid var(--border-default); height: 36px;" class="hide-mobile"></div>
+
+      <!-- Mode metrics counters -->
+      <div style="display: flex; align-items: center; gap: 16px;">
+        <div>
+          <span class="mono" id="statNodeCount" style="font-weight: 700; font-size: 1.15rem; color: var(--text-primary);">-</span> 
+          <span style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em;">Nodes</span>
+        </div>
+        <div style="border-left: 1px solid var(--border-default); height: 24px;"></div>
+        <div>
+          <span class="mono" id="statEdgeCount" style="font-weight: 700; font-size: 1.15rem; color: var(--accent);">-</span> 
+          <span style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em;">Edges</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Filters & Controls -->
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <div style="position: relative;">
+        <input type="text" id="nodeSearchInput" class="form-input" placeholder="Search node, SID, name..." style="width: 210px; height: 38px; padding-left: 32px;">
+        <svg style="position: absolute; left: 10px; top: 11px; color: var(--text-muted);" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </div>
+
+      <select id="nodeTypeFilter" class="form-select" style="height: 38px; min-width: 140px;">
+        <option value="all">All Types</option>
+        <option value="user">Users</option>
+        <option value="group">Groups</option>
+        <option value="computer">Computers</option>
+        <option value="cert_template">Cert Templates</option>
+        <option value="enterprise_ca">Enterprise CAs</option>
+        <option value="domain">Domains</option>
+        <option value="ou">OUs</option>
+      </select>
+
+      <select id="layoutSelect" class="form-select" style="height: 38px; min-width: 160px; font-weight: 600;">
+        <option value="dagre" selected>Hierarchical (L → R)</option>
+        <option value="dagre-tb">Hierarchical (T → B)</option>
+        <option value="cose">Force Directed (CoSE)</option>
+        <option value="concentric">Concentric Ring</option>
+        <option value="circle">Circular</option>
+      </select>
+
+      <button id="btnToggleLabels" class="btn btn-secondary btn-sm" title="Toggle edge labels" style="height: 38px;">Labels: ON</button>
+    </div>
+  </div>
+</div>
+
+<!-- Graph Workspace Viewport -->
+<div class="graph-workspace-card" style="position: relative; width: 100%; height: calc(100vh - 225px); min-height: 680px; background: var(--surface); border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-card);">
+  
+  <!-- Subtle Canvas Grid Pattern -->
+  <div style="position: absolute; inset: 0; background-image: radial-gradient(var(--border) 1px, transparent 1px); background-size: 24px 24px; opacity: 0.6; pointer-events: none;"></div>
+
+  <!-- Floating Glass Toolbar -->
+  <div class="graph-floating-toolbar" style="position: absolute; top: 16px; left: 16px; z-index: 20; display: flex; flex-direction: column; gap: 6px; background: var(--surface); padding: 6px; border: 1px solid var(--border-default); border-radius: var(--radius-md); box-shadow: var(--shadow-md);">
+    <button class="btn btn-secondary btn-sm" id="btnZoomIn" title="Zoom In" style="padding: 6px 10px; font-weight: bold;">+</button>
+    <button class="btn btn-secondary btn-sm" id="btnZoomOut" title="Zoom Out" style="padding: 6px 10px; font-weight: bold;">−</button>
+    <button class="btn btn-secondary btn-sm" id="btnFit" title="Fit Entire Graph" style="padding: 6px 8px; font-size: 0.72rem; font-weight: 600;">FIT</button>
+    <button class="btn btn-secondary btn-sm" id="btnResetView" title="Reset Layout" style="padding: 6px 8px; font-size: 0.72rem; font-weight: 600;">↺</button>
+    <div style="border-top: 1px solid var(--border-default); margin: 2px 0;"></div>
+    <button class="btn btn-secondary btn-sm" id="btnExportPng" title="Export Graph as PNG" style="padding: 6px 8px; font-size: 0.72rem;">PNG</button>
+    <button class="btn btn-secondary btn-sm" id="btnExportJson" title="Export Graph Elements as JSON" style="padding: 6px 8px; font-size: 0.72rem;">JSON</button>
+    <button class="btn btn-secondary btn-sm" id="btnFullscreen" title="Toggle Fullscreen" style="padding: 6px 8px; font-size: 0.72rem;">⛶</button>
+  </div>
+
+  <!-- Legend Panel -->
+  <div class="graph-legend-panel" style="position: absolute; bottom: 16px; left: 16px; z-index: 20; background: var(--surface); border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: 12px 16px; font-size: 0.76rem; color: var(--text-secondary); max-width: 260px; box-shadow: var(--shadow-md);">
+    <div style="font-weight: 700; font-size: 0.72rem; text-transform: uppercase; color: var(--text-primary); margin-bottom: 6px; letter-spacing: 0.04em;">Active Directory Entity Types</div>
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="display: inline-block; width: 14px; height: 10px; border-radius: 2px; background: #EFF6FF; border: 1.5px solid #3B82F6;"></span> User Principal
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="display: inline-block; width: 14px; height: 10px; border-radius: 2px; background: #F0FDF4; border: 1.5px solid #22C55E;"></span> Security Group
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="display: inline-block; width: 14px; height: 10px; border-radius: 2px; background: #FEF3C7; border: 1.5px solid #F59E0B;"></span> Computer / Server
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="display: inline-block; width: 14px; height: 10px; border-radius: 2px; background: #F5F3FF; border: 1.5px solid #8B5CF6;"></span> Enterprise CA
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="display: inline-block; width: 14px; height: 10px; border-radius: 2px; background: #FFF1F2; border: 1.5px solid #F43F5E;"></span> Certificate Template
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="display: inline-block; width: 14px; height: 10px; border-radius: 2px; background: #EEF2FF; border: 1.5px solid #6366F1;"></span> Active Directory Domain
+      </div>
+    </div>
+
+    <div style="font-weight: 700; font-size: 0.72rem; text-transform: uppercase; color: var(--text-primary); margin: 10px 0 4px 0; letter-spacing: 0.04em;">Relationship Semantics</div>
+    <div style="display: flex; flex-direction: column; gap: 3px;">
+      <div><span style="color: #0D9488; font-weight: 700;">—</span> MemberOf (Group Membership)</div>
+      <div><span style="color: #EA580C; font-weight: 700;">—</span> AdminTo / CanRDP</div>
+      <div><span style="color: #DC2626; font-weight: 700;">—</span> GenericAll / Dangerous ACL</div>
+      <div><span style="color: #7C3AED; font-weight: 700;">—</span> Certificate Permission</div>
+      <div><span style="color: #94A3B8; font-weight: 700;">- -</span> Derived Relationship (Transitive)</div>
+    </div>
+  </div>
+
+  <!-- Entity / Relationship Inspector Slide-over Panel -->
+  <div class="graph-inspector-panel" id="inspectorPanel" style="position: absolute; top: 16px; right: 16px; width: 360px; max-height: calc(100% - 32px); overflow-y: auto; z-index: 20; background: var(--surface); border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: 18px; box-shadow: var(--shadow-lg);">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-default); padding-bottom: 10px; margin-bottom: 12px;">
+      <h3 style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin: 0;" id="inspTitle">Entity Inspector</h3>
+      <span class="badge badge-outline" id="inspTypeBadge">Select Object</span>
+    </div>
+
+    <div id="inspEmptyState" style="color: var(--text-secondary); font-size: 0.85rem; padding: 16px 0; line-height: 1.5;">
+      Click any node or relationship on the canvas to inspect authoritative LDAP attributes, direct &amp; nested memberships, and security permissions.
+    </div>
+
+    <div id="inspDetails" style="display: none; flex-direction: column; gap: 12px;">
+      <div>
+        <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); margin-bottom: 3px;">Display Label</label>
+        <div id="inspLabel" style="font-weight: 700; font-size: 1.05rem; color: var(--text-primary);"></div>
+      </div>
+
+      <div>
+        <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); margin-bottom: 3px;">Identifier (SID / DN)</label>
+        <div id="inspId" class="mono" style="font-size: 0.74rem; word-break: break-all; background: var(--surface-secondary); border: 1px solid var(--border-default); padding: 6px 8px; border-radius: var(--radius-xs); color: var(--text-primary);"></div>
+      </div>
+
+      <div id="inspDomainContainer">
+        <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); margin-bottom: 3px;">Domain / Realm</label>
+        <div id="inspDomain" class="mono" style="font-size: 0.8rem; color: var(--text-secondary);">sevenkingdoms.local</div>
+      </div>
+
+      <div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+          <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); margin:0;">Active Graph Relationships</label>
+          <span class="badge badge-outline" id="inspEdgeCountBadge" style="font-size: 0.7rem;">0 Edges</span>
+        </div>
+        <div id="inspEdgesList" style="font-size: 0.8rem; display: flex; flex-direction: column; gap: 5px; max-height: 190px; overflow-y: auto; padding-right: 4px;"></div>
+      </div>
+
+      <!-- Action buttons -->
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 6px;">
+        <button id="btnExpandNeighborhood" class="btn btn-primary btn-sm" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          Expand Neighborhood (+1 Hop)
+        </button>
+        <div style="display: flex; gap: 8px;">
+          <button id="btnFocusNode" class="btn btn-secondary btn-sm" style="flex:1;">Focus &amp; Isolate</button>
+          <a id="inspInvestigateLink" href="#" class="btn btn-secondary btn-sm" style="flex:1; text-align: center;">Investigate</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading & State Overlay -->
+  <div id="cyStateMessage" style="display: none; position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%); text-align: center; background: var(--surface); border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: 24px 32px; z-index: 15; box-shadow: var(--shadow-lg); max-width: 420px;">
+    <div id="cyStateTitle" style="font-weight: 700; font-size: 1rem; margin-bottom: 6px; color: var(--text-primary);">Loading Graph Data...</div>
+    <div id="cyStateDesc" style="font-size: 0.85rem; color: var(--text-secondary);">Retrieving authoritative telemetry records.</div>
+  </div>
+
+  <!-- Cytoscape Canvas Root -->
+  <div id="cy" style="width: 100%; height: 100%;"></div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- Local Cytoscape & Dagre Bundles -->
+<script src="{{ url_for('static', filename='js/cytoscape.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dagre.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/cytoscape-dagre.js') }}"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Register Dagre layout extension with Cytoscape
+  if (typeof cytoscapeDagre !== 'undefined' && typeof cytoscape !== 'undefined') {
+    cytoscape.use(cytoscapeDagre);
+  }
+
+  var cy = null;
+  var currentSelectedElement = null;
+  var currentElements = { nodes: [], edges: [] };
+  var edgeLabelsVisible = true;
+
+  // Node Category Visual Tokens
+  var NODE_THEME = {
+    user:          { bg: '#EFF6FF', border: '#3B82F6', text: '#1E40AF', badge: 'USER' },
+    group:         { bg: '#F0FDF4', border: '#22C55E', text: '#166534', badge: 'GROUP' },
+    computer:      { bg: '#FEF3C7', border: '#F59E0B', text: '#92400E', badge: 'COMPUTER' },
+    cert_template: { bg: '#FFF1F2', border: '#F43F5E', text: '#9F1239', badge: 'CERT TEMPLATE' },
+    enterprise_ca: { bg: '#F5F3FF', border: '#8B5CF6', text: '#5B21B6', badge: 'ENTERPRISE CA' },
+    domain:        { bg: '#EEF2FF', border: '#6366F1', text: '#3730A3', badge: 'DOMAIN' },
+    ou:            { bg: '#F1F5F9', border: '#94A3B8', text: '#334155', badge: 'OU' },
+    gpo:           { bg: '#F0FDFA', border: '#14B8A6', text: '#115E59', badge: 'GPO' },
+    ad_object:     { bg: '#F8FAFC', border: '#CBD5E1', text: '#475569', badge: 'AD OBJECT' }
+  };
+
+  // Edge Semantic Colors
+  var EDGE_COLORS = {
+    membership:         '#0D9488', // Teal
+    admin:              '#EA580C', // Orange
+    rdp:                '#D97706', // Amber
+    acl:                '#DC2626', // Crimson
+    adcs_template_perm: '#7C3AED', // Violet
+    adcs_ca_perm:       '#7C3AED', // Violet
+    adcs_publish:       '#2563EB', // Blue
+    contains:           '#94A3B8', // Slate
+    gplink:             '#0D9488',
+    gpo_perm:           '#0D9488',
+    default_color:      '#64748B'
+  };
+
+  function getEdgeColor(ele) {
+    if (ele.data('isDangerous')) return '#DC2626';
+    var cat = ele.data('category');
+    return EDGE_COLORS[cat] || EDGE_COLORS.default_color;
+  }
+
+  function showStateMessage(title, desc) {
+    var box = document.getElementById('cyStateMessage');
+    if (box) {
+      document.getElementById('cyStateTitle').textContent = title;
+      document.getElementById('cyStateDesc').textContent = desc;
+      box.style.display = 'block';
+    }
+  }
+
+  function hideStateMessage() {
+    var box = document.getElementById('cyStateMessage');
+    if (box) box.style.display = 'none';
+  }
+
+  // Load selected graph analytical mode
+  function loadGraphMode(mode) {
+    showStateMessage('Loading ' + mode.toUpperCase() + '...', 'Retrieving authoritative graph topology from backend.');
+    var endpoint = '/api/stage3/graph/mode/' + encodeURIComponent(mode);
+
+    fetch(endpoint)
+      .then(function(res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function(data) {
+        hideStateMessage();
+        var elements = data.elements || {};
+        var nodes = elements.nodes || [];
+        var edges = elements.edges || [];
+
+        // Update counter badges
+        document.getElementById('statNodeCount').textContent = nodes.length;
+        document.getElementById('statEdgeCount').textContent = edges.length;
+
+        if (nodes.length === 0) {
+          if (cy) cy.elements().remove();
+          showStateMessage('No Graph Data Found', 'No active nodes or relationships were returned for mode: ' + mode);
+          return;
+        }
+
+        currentElements = { nodes: nodes, edges: edges };
+        renderCytoscape(nodes, edges);
+      })
+      .catch(function(err) {
+        console.error('Failed to load graph data:', err);
+        if (cy) cy.elements().remove();
+        showStateMessage('Unable to Load Graph', 'Error retrieving graph telemetry: ' + err.message);
+      });
+  }
+
+  function getLayoutConfig(layoutName) {
+    if (layoutName === 'dagre') {
+      return {
+        name: 'dagre',
+        rankDir: 'LR',
+        nodeSep: 45,
+        rankSep: 85,
+        edgeSep: 20,
+        animate: true,
+        animationDuration: 400
+      };
+    } else if (layoutName === 'dagre-tb') {
+      return {
+        name: 'dagre',
+        rankDir: 'TB',
+        nodeSep: 45,
+        rankSep: 85,
+        edgeSep: 20,
+        animate: true,
+        animationDuration: 400
+      };
+    } else if (layoutName === 'cose') {
+      return {
+        name: 'cose',
+        idealEdgeLength: 100,
+        nodeOverlap: 20,
+        refresh: 20,
+        fit: true,
+        padding: 40,
+        randomize: false,
+        componentSpacing: 100,
+        nodeRepulsion: 400000,
+        edgeElasticity: 100,
+        nestingFactor: 5,
+        gravity: 80,
+        numIter: 1000,
+        initialTemp: 200,
+        coolingFactor: 0.95,
+        minTemp: 1.0,
+        animate: true
+      };
+    } else if (layoutName === 'concentric') {
+      return {
+        name: 'concentric',
+        fit: true,
+        padding: 50,
+        startAngle: 3.14 / 2,
+        counterclockwise: false,
+        equidistant: false,
+        minNodeSpacing: 30,
+        concentric: function(node) {
+          return node.degree();
+        },
+        levelWidth: function() { return 2; },
+        animate: true
+      };
+    } else {
+      return {
+        name: 'circle',
+        fit: true,
+        padding: 50,
+        animate: true
+      };
+    }
+  }
+
+  function renderCytoscape(nodesData, edgesData) {
+    if (cy) cy.destroy();
+
+    var selectedLayout = document.getElementById('layoutSelect').value || 'dagre';
+
+    cy = cytoscape({
+      container: document.getElementById('cy'),
+      elements: { nodes: nodesData, edges: edgesData },
+      boxSelectionEnabled: false,
+      autounselectify: false,
+      style: [
+        // Rounded Rectangular Entity Nodes (BloodHound-style)
+        {
+          selector: 'node',
+          style: {
+            'shape': 'round-rectangle',
+            'width': function(ele) {
+              var lbl = ele.data('label') || ele.data('id') || '';
+              return Math.max(120, Math.min(230, lbl.length * 8 + 36)) + 'px';
+            },
+            'height': '40px',
+            'border-radius': '8px',
+            'border-width': function(ele) {
+              return ele.data('is_privileged') || ele.data('is_dc') ? '2.5px' : '1.5px';
+            },
+            'border-color': function(ele) {
+              var theme = NODE_THEME[ele.data('type')] || NODE_THEME.ad_object;
+              return ele.data('is_privileged') ? '#D97706' : theme.border;
+            },
+            'background-color': function(ele) {
+              var theme = NODE_THEME[ele.data('type')] || NODE_THEME.ad_object;
+              return theme.bg;
+            },
+            'label': 'data(label)',
+            'font-family': 'Inter, -apple-system, sans-serif',
+            'font-size': '11px',
+            'font-weight': 600,
+            'color': function(ele) {
+              var theme = NODE_THEME[ele.data('type')] || NODE_THEME.ad_object;
+              return theme.text;
+            },
+            'text-valign': 'center',
+            'text-halign': 'center',
+            'text-wrap': 'ellipsis',
+            'text-max-width': '190px'
+          }
+        },
+        // Highlight states for nodes
+        {
+          selector: 'node:selected',
+          style: {
+            'border-width': '3px',
+            'border-color': '#0D9488',
+            'shadow-blur': 12,
+            'shadow-color': '#0D9488',
+            'shadow-opacity': 0.4
+          }
+        },
+        {
+          selector: 'node.highlighted',
+          style: {
+            'border-width': '2.5px',
+            'border-color': '#0D9488',
+            'opacity': 1.0
+          }
+        },
+        {
+          selector: 'node.dimmed',
+          style: {
+            'opacity': 0.15
+          }
+        },
+        // Edge styling
+        {
+          selector: 'edge',
+          style: {
+            'width': 1.75,
+            'line-color': getEdgeColor,
+            'target-arrow-color': getEdgeColor,
+            'target-arrow-shape': 'triangle',
+            'arrow-scale': 1.0,
+            'curve-style': 'bezier',
+            'line-style': function(ele) {
+              return ele.data('derived') ? 'dashed' : 'solid';
+            },
+            'label': function(ele) {
+              return edgeLabelsVisible ? (ele.data('label') || '') : '';
+            },
+            'font-family': 'Inter, -apple-system, sans-serif',
+            'font-size': '9px',
+            'font-weight': 500,
+            'color': '#475569',
+            'text-background-color': '#FFFFFF',
+            'text-background-opacity': 0.92,
+            'text-background-padding': '3px',
+            'text-background-shape': 'roundrectangle',
+            'text-border-color': '#CBD5E1',
+            'text-border-width': 0.75,
+            'text-border-opacity': 0.8
+          }
+        },
+        {
+          selector: 'edge:selected',
+          style: {
+            'width': 3.5,
+            'line-color': '#0D9488',
+            'target-arrow-color': '#0D9488'
+          }
+        },
+        {
+          selector: 'edge.highlighted',
+          style: {
+            'width': 2.75,
+            'line-color': '#0D9488',
+            'target-arrow-color': '#0D9488',
+            'opacity': 1.0
+          }
+        },
+        {
+          selector: 'edge.dimmed',
+          style: {
+            'opacity': 0.12
+          }
+        }
+      ],
+      layout: getLayoutConfig(selectedLayout)
+    });
+
+    // Node Selection Handler
+    cy.on('tap', 'node', function(evt) {
+      var node = evt.target;
+      inspectNode(node);
+    });
+
+    // Edge Selection Handler
+    cy.on('tap', 'edge', function(evt) {
+      var edge = evt.target;
+      inspectEdge(edge);
+    });
+
+    // Background tap clears selection
+    cy.on('tap', function(evt) {
+      if (evt.target === cy) {
+        clearInspector();
+        cy.elements().removeClass('highlighted dimmed');
+      }
+    });
+  }
+
+  function inspectNode(node) {
+    currentSelectedElement = { type: 'node', ele: node };
+    var d = node.data();
+    var ntype = d.type || 'ad_object';
+    var theme = NODE_THEME[ntype] || NODE_THEME.ad_object;
+
+    document.getElementById('inspEmptyState').style.display = 'none';
+    document.getElementById('inspDetails').style.display = 'flex';
+    document.getElementById('inspTitle').textContent = 'Node Inspector';
+    
+    var badge = document.getElementById('inspTypeBadge');
+    badge.textContent = theme.badge;
+    badge.style.color = theme.text;
+    badge.style.borderColor = theme.border;
+
+    document.getElementById('inspLabel').textContent = d.label || d.id;
+    document.getElementById('inspId').textContent = d.sid || d.dn || d.id;
+    document.getElementById('inspDomain').textContent = d.domain || 'sevenkingdoms.local';
+
+    // Highlight immediate neighborhood
+    cy.elements().addClass('dimmed').removeClass('highlighted');
+    node.removeClass('dimmed').addClass('highlighted');
+    node.neighborhood().removeClass('dimmed').addClass('highlighted');
+
+    // List incident edges
+    var incident = node.connectedEdges();
+    document.getElementById('inspEdgeCountBadge').textContent = incident.length + ' Edges';
+
+    var listContainer = document.getElementById('inspEdgesList');
+    listContainer.innerHTML = '';
+
+    incident.forEach(function(e) {
+      var ed = e.data();
+      var isOut = (ed.source === d.id);
+      var otherNodeId = isOut ? ed.target : ed.source;
+      var otherNode = cy.getElementById(otherNodeId);
+      var otherLabel = otherNode.length ? (otherNode.data('label') || otherNodeId) : otherNodeId;
+
+      var row = document.createElement('div');
+      row.style.padding = '5px 8px';
+      row.style.background = 'var(--surface-secondary)';
+      row.style.borderRadius = 'var(--radius-xs)';
+      row.style.border = '1px solid var(--border-default)';
+      row.style.fontSize = '0.75rem';
+      row.style.display = 'flex';
+      row.style.justifyContent = 'space-between';
+      row.style.alignItems = 'center';
+
+      var arrowIcon = isOut ? '→' : '←';
+      var relName = ed.label || ed.edge_type || ed.category || 'rel';
+
+      row.innerHTML = '<span><strong style="color:var(--text-primary);">' + arrowIcon + ' ' + relName + '</strong> <span style="color:var(--text-secondary);">' + otherLabel + '</span></span>' +
+                      '<span class="badge badge-' + (ed.isDangerous ? 'critical' : 'outline') + '" style="font-size:0.65rem;">' + (ed.category || 'edge') + '</span>';
+      listContainer.appendChild(row);
+    });
+
+    // Deep investigation link
+    var invLink = document.getElementById('inspInvestigateLink');
+    invLink.href = '/dashboard/investigate?node_id=' + encodeURIComponent(d.id);
+  }
+
+  function inspectEdge(edge) {
+    currentSelectedElement = { type: 'edge', ele: edge };
+    var d = edge.data();
+
+    document.getElementById('inspEmptyState').style.display = 'none';
+    document.getElementById('inspDetails').style.display = 'flex';
+    document.getElementById('inspTitle').textContent = 'Relationship Inspector';
+
+    var badge = document.getElementById('inspTypeBadge');
+    badge.textContent = (d.category || 'RELATIONSHIP').toUpperCase();
+    badge.style.color = d.isDangerous ? '#DC2626' : '#2563EB';
+
+    document.getElementById('inspLabel').textContent = d.label || d.edge_type || 'Relationship';
+    document.getElementById('inspId').textContent = 'From: ' + d.source + '\nTo: ' + d.target;
+    document.getElementById('inspEdgeCountBadge').textContent = d.derived ? 'DERIVED (TRANSITIVE)' : 'DIRECT (OBSERVED)';
+
+    // Highlight edge and its ends
+    cy.elements().addClass('dimmed').removeClass('highlighted');
+    edge.removeClass('dimmed').addClass('highlighted');
+    edge.connectedNodes().removeClass('dimmed').addClass('highlighted');
+
+    var listContainer = document.getElementById('inspEdgesList');
+    listContainer.innerHTML = '<div style="padding:6px; color:var(--text-secondary); font-size:0.75rem;">' +
+      '<div><strong>Source Principal:</strong> ' + d.source + '</div>' +
+      '<div><strong>Target Asset:</strong> ' + d.target + '</div>' +
+      '<div><strong>Category:</strong> ' + d.category + '</div>' +
+      '<div><strong>High-Risk Threat Indicator:</strong> ' + (d.isDangerous ? 'YES (High Priority)' : 'Standard Access') + '</div>' +
+      '</div>';
+  }
+
+  function clearInspector() {
+    currentSelectedElement = null;
+    document.getElementById('inspEmptyState').style.display = 'block';
+    document.getElementById('inspDetails').style.display = 'none';
+    document.getElementById('inspTitle').textContent = 'Entity Inspector';
+    document.getElementById('inspTypeBadge').textContent = 'Select Object';
+    document.getElementById('inspTypeBadge').style.color = 'var(--text-secondary)';
+  }
+
+  // Neighborhood Expansion (+1 Hop)
+  document.getElementById('btnExpandNeighborhood').addEventListener('click', function() {
+    if (!currentSelectedElement || currentSelectedElement.type !== 'node') {
+      if (window.CyberSight) CyberSight.toast('Please select a node first to expand its neighborhood.', 'warning');
+      return;
+    }
+
+    var targetId = currentSelectedElement.ele.data('id');
+    var expandBtn = this;
+    expandBtn.disabled = true;
+    expandBtn.textContent = 'Expanding...';
+
+    fetch('/api/stage3/graph/neighborhood/' + encodeURIComponent(targetId))
+      .then(function(res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function(data) {
+        expandBtn.disabled = false;
+        expandBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Expand Neighborhood (+1 Hop)';
+
+        var newNodes = data.elements.nodes || [];
+        var newEdges = data.elements.edges || [];
+
+        var addedCount = 0;
+        newNodes.forEach(function(n) {
+          if (!cy.getElementById(n.data.id).length) {
+            cy.add(n);
+            addedCount++;
+          }
+        });
+        newEdges.forEach(function(e) {
+          if (!cy.getElementById(e.data.id).length) {
+            cy.add(e);
+          }
+        });
+
+        // Run subtle layout adjustment on new neighborhood
+        var layoutName = document.getElementById('layoutSelect').value || 'dagre';
+        var layout = cy.layout(getLayoutConfig(layoutName));
+        layout.run();
+
+        if (window.CyberSight) {
+          CyberSight.toast('Expanded neighborhood for ' + data.target_label + ': added ' + addedCount + ' new nodes.', 'success');
+        }
+        document.getElementById('statNodeCount').textContent = cy.nodes().length;
+        document.getElementById('statEdgeCount').textContent = cy.edges().length;
+      })
+      .catch(function(err) {
+        expandBtn.disabled = false;
+        expandBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Expand Neighborhood (+1 Hop)';
+        if (window.CyberSight) CyberSight.toast('Failed to expand neighborhood: ' + err.message, 'error');
+      });
+  });
+
+  // Focus and Isolate Node
+  document.getElementById('btnFocusNode').addEventListener('click', function() {
+    if (!currentSelectedElement || currentSelectedElement.type !== 'node') return;
+    var node = currentSelectedElement.ele;
+    cy.fit(node.closedNeighborhood(), 80);
+  });
+
+  // Node Search Input with Realtime Highlight & Zoom
+  document.getElementById('nodeSearchInput').addEventListener('input', function(e) {
+    var query = (e.target.value || '').trim().toLowerCase();
+    if (!cy) return;
+
+    if (!query) {
+      cy.elements().removeClass('highlighted dimmed');
+      return;
+    }
+
+    var matching = cy.nodes().filter(function(node) {
+      var d = node.data();
+      return (d.label && d.label.toLowerCase().includes(query)) ||
+             (d.id && d.id.toLowerCase().includes(query)) ||
+             (d.sid && d.sid.toLowerCase().includes(query));
+    });
+
+    if (matching.length > 0) {
+      cy.elements().addClass('dimmed').removeClass('highlighted');
+      matching.removeClass('dimmed').addClass('highlighted');
+      matching.neighborhood().removeClass('dimmed').addClass('highlighted');
+      cy.animate({
+        center: { eles: matching.first() },
+        zoom: Math.max(cy.zoom(), 0.95),
+        duration: 350
+      });
+    } else {
+      cy.elements().removeClass('highlighted dimmed');
+    }
+  });
+
+  // Node Type Filter
+  document.getElementById('nodeTypeFilter').addEventListener('change', function(e) {
+    var selectedType = e.target.value;
+    if (!cy) return;
+
+    if (selectedType === 'all') {
+      cy.elements().removeClass('dimmed');
+    } else {
+      cy.elements().addClass('dimmed');
+      var matched = cy.nodes('[type = "' + selectedType + '"]');
+      matched.removeClass('dimmed');
+      matched.connectedEdges().removeClass('dimmed');
+    }
+  });
+
+  // Mode Selector Change
+  document.getElementById('graphModeSelect').addEventListener('change', function(e) {
+    loadGraphMode(e.target.value);
+  });
+
+  // Layout Selector Change
+  document.getElementById('layoutSelect').addEventListener('change', function(e) {
+    if (!cy) return;
+    var layout = cy.layout(getLayoutConfig(e.target.value));
+    layout.run();
+  });
+
+  // Toggle Labels
+  document.getElementById('btnToggleLabels').addEventListener('click', function() {
+    edgeLabelsVisible = !edgeLabelsVisible;
+    this.textContent = 'Labels: ' + (edgeLabelsVisible ? 'ON' : 'OFF');
+    if (cy) {
+      cy.edges().forEach(function(e) {
+        e.style('label', edgeLabelsVisible ? (e.data('label') || '') : '');
+      });
+    }
+  });
+
+  // Toolbar Action Handlers
+  document.getElementById('btnZoomIn').addEventListener('click', function() {
+    if (cy) cy.zoom({ level: cy.zoom() * 1.25, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+  });
+
+  document.getElementById('btnZoomOut').addEventListener('click', function() {
+    if (cy) cy.zoom({ level: cy.zoom() * 0.8, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+  });
+
+  function fitGraph() {
+    if (cy) cy.fit(undefined, 40);
+  }
+  document.getElementById('btnFit').addEventListener('click', fitGraph);
+  document.getElementById('btnFitTop').addEventListener('click', fitGraph);
+
+  document.getElementById('btnResetView').addEventListener('click', function() {
+    if (!cy) return;
+    var selectedLayout = document.getElementById('layoutSelect').value || 'dagre';
+    var layout = cy.layout(getLayoutConfig(selectedLayout));
+    layout.run();
+    fitGraph();
+  });
+
+  document.getElementById('btnFullscreen').addEventListener('click', function() {
+    var wrapper = document.querySelector('.graph-workspace-card');
+    if (!document.fullscreenElement) {
+      wrapper.requestFullscreen().catch(function(err) {
+        console.warn('Fullscreen request failed:', err);
+      });
+    } else {
+      document.exitFullscreen();
+    }
+  });
+
+  // Export PNG
+  document.getElementById('btnExportPng').addEventListener('click', function() {
+    if (!cy) return;
+    var pngBlob = cy.png({ full: true, scale: 2, bg: '#FFFFFF' });
+    var a = document.createElement('a');
+    a.href = pngBlob;
+    a.download = 'cybersight_graph_' + (document.getElementById('graphModeSelect').value) + '.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    if (window.CyberSight) CyberSight.toast('Graph image exported as PNG.', 'success');
+  });
+
+  // Export JSON
+  document.getElementById('btnExportJson').addEventListener('click', function() {
+    if (!cy) return;
+    var jsonStr = JSON.stringify(cy.json(), null, 2);
+    var blob = new Blob([jsonStr], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'cybersight_graph_' + (document.getElementById('graphModeSelect').value) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    if (window.CyberSight) CyberSight.toast('Graph elements exported as JSON.', 'success');
+  });
+
+  // Initial Load: Mode Overview (Active Directory Overview)
+  loadGraphMode('overview');
+});
+</script>
+{% endblock %}

@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Remediation Center — CyberSight Security Console{% endblock %}
+{% block page_title %}Remediation Intelligence &amp; What-If Simulation{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Remediation Center</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3.prioritization') }}" class="btn btn-secondary btn-sm">
+  Risk Prioritization
+</a>
+<a href="{{ url_for('stage3.attack_paths') }}" class="btn btn-primary btn-sm">
+  Attack Paths
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="content-container">
+
+  <!-- What-If Simulation Panel -->
+  <div class="card" style="padding: 24px; margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;">
+      <div>
+        <h2 class="card-title" style="margin: 0;">Interactive What-If Simulation Engine</h2>
+        <p class="card-desc" style="margin-top: 4px;">
+          Select proposed remediation actions to simulate attack-path severing and risk reduction offline. Safe in-memory simulation — live directory state is never modified.
+        </p>
+      </div>
+      <span class="badge badge-outline">{{ sim_result.simulation_mode if sim_result else 'Isolated Graph Clone Engine' }}</span>
+    </div>
+
+    <form method="post" action="{{ url_for('stage3.remediation_center') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-bottom: 20px;">
+        {% for act in actions %}
+        <label style="display: flex; align-items: flex-start; gap: 12px; padding: 14px; background: {% if act.id in selected_ids %}var(--bg-surface-secondary){% else %}var(--bg-surface-primary){% endif %}; border: 1px solid {% if act.id in selected_ids %}var(--accent-primary){% else %}var(--border-default){% endif %}; border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s ease; box-shadow: {% if act.id in selected_ids %}0 0 10px var(--accent-primary-glow){% else %}none{% endif %};">
+          <input type="checkbox" name="action_ids" value="{{ act.id }}" {% if act.id in selected_ids %}checked{% endif %} style="margin-top: 4px; accent-color: var(--accent-primary);">
+          <div>
+            <div style="font-weight: 700; font-size: 0.92rem; color: var(--text-primary);">{{ act.title }}</div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">{{ act.category }} &bull; Effort: <span style="font-weight: 600; color: var(--text-secondary);">{{ act.effort }}</span></div>
+            <div style="font-size: 0.78rem; color: var(--accent-primary); margin-top: 4px;">Suppresses: {{ act.simulated_removals|join(', ') }}</div>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+      <button type="submit" class="btn btn-primary" style="padding: 10px 22px; font-weight: 600;">
+        Run What-If Simulation ▶
+      </button>
+    </form>
+  </div>
+
+  <!-- Simulation Outcome (if executed) -->
+  {% if sim_result %}
+  <div class="card" style="padding: 24px; background: var(--severity-low-bg); border: 1px solid var(--severity-low-border); border-radius: var(--radius-lg); margin-bottom: 24px;">
+    <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--severity-low); margin: 0 0 16px 0;">Simulation Results &amp; Projected Impact</h3>
+    <div class="kpi-grid" style="margin-bottom: 20px;">
+      <div class="kpi-card">
+        <div class="kpi-label">Paths Before</div>
+        <div class="kpi-value">{{ sim_result.paths_before }}</div>
+        <div class="kpi-sub">Baseline candidate paths</div>
+      </div>
+      <div class="kpi-card accent-primary" style="border-left-color: var(--severity-low);">
+        <div class="kpi-label">Paths Neutralized</div>
+        <div class="kpi-value" style="color: var(--severity-low);">{{ sim_result.paths_eliminated }}</div>
+        <div class="kpi-sub">Completely eliminated</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Residual Paths</div>
+        <div class="kpi-value" style="color: var(--severity-high);">{{ sim_result.paths_after }}</div>
+        <div class="kpi-sub">Remaining paths</div>
+      </div>
+      <div class="kpi-card accent-primary">
+        <div class="kpi-label">Risk Reduction</div>
+        <div class="kpi-value" style="color: var(--accent-primary);">-{{ sim_result.risk_reduction_pct }}%</div>
+        <div class="kpi-sub">Cumulative risk {{ sim_result.cumulative_risk_before }} ➔ {{ sim_result.cumulative_risk_after }} | {{ sim_result.edges_removed_count }} Edge(s) Removed</div>
+      </div>
+    </div>
+
+    {% if sim_result.topology_unchanged_note %}
+    <div style="font-size: 0.84rem; color: var(--text-secondary); background: var(--bg-surface-primary); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-default); margin-bottom: 14px;">
+      {{ sim_result.topology_unchanged_note }}
+    </div>
+    {% endif %}
+
+    {% if sim_result.newly_unreachable_targets %}
+    <div style="font-size: 0.85rem; color: var(--severity-low); background: var(--bg-surface-primary); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-default); margin-bottom: 14px;">
+      <strong>Newly Isolated Targets (0 remaining paths):</strong>
+      <span class="mono">{{ sim_result.newly_unreachable_targets|join(', ') }}</span>
+    </div>
+    {% endif %}
+
+    {% if sim_result.severed_paths %}
+    <h4 style="font-size: 0.92rem; font-weight: 700; color: var(--severity-low); margin: 0 0 8px 0; text-transform: uppercase; letter-spacing: 0.04em;">Sample Neutralized Attack Paths:</h4>
+    <div style="display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto;">
+      {% for sp in sim_result.severed_paths[:10] %}
+      <div style="font-family: var(--font-mono); font-size: 0.82rem; background: var(--bg-surface-primary); padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-default); color: var(--text-primary); display: flex; justify-content: space-between;">
+        <span><strong>{{ sp.path_id }}</strong>: {{ sp.start }} ➔ {{ sp.target }}</span>
+        <span style="color: var(--severity-critical);">Risk {{ sp.risk_score }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Ranked Remediation Actions Table -->
+  <div class="card card-table">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Ranked Remediation Actions (ROI Prioritization)</h3>
+        <p class="card-desc">Prioritized hardening interventions ranked by attack paths neutralized and composite risk reduction</p>
+      </div>
+      <span class="badge badge-outline">{{ ranked|length }} Strategic Interventions</span>
+    </div>
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Priority</th>
+            <th>Remediation Action</th>
+            <th>Category</th>
+            <th>Paths Blocked</th>
+            <th>Risk Reduction</th>
+            <th>ROI Score</th>
+            <th>Effort</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in ranked %}
+          <tr>
+            <td>
+              <span class="badge badge-{{ 'critical' if 'Critical' in r.priority else 'high' }}">
+                {{ r.priority }}
+              </span>
+            </td>
+            <td>
+              <div style="font-weight: 700; color: var(--text-primary);">{{ r.action.title }}</div>
+              <div style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 2px;">{{ r.action.description }}</div>
+              <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
+                <code style="font-family: var(--font-mono); font-size: 0.75rem; background: var(--bg-surface-tertiary); padding: 4px 8px; border-radius: var(--radius-xs); color: var(--accent-primary); border: 1px solid var(--border-default);">{{ r.action.powershell_command }}</code>
+              </div>
+            </td>
+            <td><span class="badge badge-outline">{{ r.action.category }}</span></td>
+            <td><strong class="mono" style="color: var(--severity-low);">{{ r.paths_blocked }}</strong></td>
+            <td><strong class="mono" style="color: var(--accent-primary);">-{{ r.risk_reduction_pct }}%</strong></td>
+            <td><strong class="mono" style="font-size: 1rem; color: var(--text-primary);">{{ r.roi_score }}</strong></td>
+            <td><span style="color: var(--text-muted); font-size: 0.82rem;">{{ r.action.effort }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

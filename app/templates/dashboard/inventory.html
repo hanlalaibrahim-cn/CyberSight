@@ -1,0 +1,972 @@
+{% extends "base.html" %}
+{% block title %}Active Directory Inventory — CyberSight Security Console{% endblock %}
+{% block page_title %}Active Directory Object Inventory{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">AD Inventory</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3.attack_graph') }}" class="btn btn-secondary btn-sm">
+  <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12 2a1 1 0 011 1v1.171a3.001 3.001 0 011.829 1.829H16a1 1 0 110 2h-1.171A3.001 3.001 0 0113 9.829V11h3a1 1 0 110 2h-3v1.171a3.001 3.001 0 01-1.829 1.829H7a1 1 0 110-2h4.171A3.001 3.001 0 0113 12.171V11H7a1 1 0 010-2h6V7.829A3.001 3.001 0 0111.171 6H7a1 1 0 110-2h4.171A3.001 3.001 0 0113 2.171V1a1 1 0 011-1z" clip-rule="evenodd"/></svg>
+  Attack Graph
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Page Header Description -->
+<div class="mb-4" style="margin-bottom: 20px;">
+  <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 0;">
+    Authoritative Active Directory object directory partitioned into Users, Computers, and Groups. Extracted from normalized enterprise discovery graphs and focused on the GOAD Mini operational environment.
+  </p>
+</div>
+
+<!-- Four Prominent Category Toggles: ALL / USERS / COMPUTERS / GROUPS -->
+<div class="inventory-tabs" role="tablist" aria-label="Active Directory Object Categories">
+  <button type="button" 
+          class="inventory-tab {% if active_tab == 'all' %}active{% endif %}" 
+          id="tab-btn-all"
+          onclick="switchCategory('all')"
+          role="tab"
+          aria-selected="{% if active_tab == 'all' %}true{% else %}false{% endif %}"
+          aria-controls="section-users section-computers section-groups">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zm0 6a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1v-2zm1 5a1 1 0 00-1 1v2a1 1 0 001 1h12a1 1 0 001-1v-2a1 1 0 00-1-1H4z" clip-rule="evenodd"/></svg>
+    <span>All Objects</span>
+    <span class="tab-count">{{ summary.users_count + summary.computers_count + summary.groups_count }}</span>
+  </button>
+
+  <button type="button" 
+          class="inventory-tab {% if active_tab == 'users' %}active{% endif %}" 
+          id="tab-btn-users"
+          onclick="switchCategory('users')"
+          role="tab"
+          aria-selected="{% if active_tab == 'users' %}true{% else %}false{% endif %}"
+          aria-controls="section-users">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
+    <span>Users</span>
+    <span class="tab-count">{{ summary.users_count }}</span>
+  </button>
+
+  <button type="button" 
+          class="inventory-tab {% if active_tab == 'computers' %}active{% endif %}" 
+          id="tab-btn-computers"
+          onclick="switchCategory('computers')"
+          role="tab"
+          aria-selected="{% if active_tab == 'computers' %}true{% else %}false{% endif %}"
+          aria-controls="section-computers">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M2 5a2 2 0 012-2h12a2 2 0 012 2v7a2 2 0 01-2 2H4a2 2 0 01-2-2V5zm3 1a1 1 0 000 2h10a1 1 0 100-2H5zm-2 9a2 2 0 012-2h10a2 2 0 012 2v1a2 2 0 01-2 2H5a2 2 0 01-2-2v-1z" clip-rule="evenodd"/></svg>
+    <span>Computers</span>
+    <span class="tab-count">{{ summary.computers_count }}</span>
+  </button>
+
+  <button type="button" 
+          class="inventory-tab {% if active_tab == 'groups' %}active{% endif %}" 
+          id="tab-btn-groups"
+          onclick="switchCategory('groups')"
+          role="tab"
+          aria-selected="{% if active_tab == 'groups' %}true{% else %}false{% endif %}"
+          aria-controls="section-groups">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"/></svg>
+    <span>Groups</span>
+    <span class="tab-count">{{ summary.groups_count }}</span>
+  </button>
+</div>
+
+<!-- =========================================================================
+     CATEGORY 1: USERS SECTION
+     ========================================================================= -->
+<div id="section-users" class="inventory-category-block" style="margin-bottom: 32px; {% if active_tab in ('computers', 'groups') %}display: none;{% endif %}">
+  <!-- Dynamic Category Header -->
+  <div class="inventory-header-bar">
+    <div class="inventory-header-title">
+      <h2 id="heading-users">Users Inventory</h2>
+      <span class="badge" style="background: var(--bg-surface-tertiary); color: var(--text-primary); border: 1px solid var(--border-default); font-family: var(--font-mono); font-size: 0.8rem;" id="count-users">
+        {{ users|length }} User Records
+      </span>
+    </div>
+    <div style="font-size: 0.85rem; color: var(--text-secondary);">
+      Authoritative user principals in <strong>{{ summary.domain }}</strong>
+    </div>
+  </div>
+
+  <!-- Users Search & Filter Bar -->
+  <div class="filter-bar" style="background: var(--bg-surface-secondary); padding: 14px 18px; border-radius: 6px; border: 1px solid var(--border-default); margin-bottom: 20px;">
+    <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; width: 100%;">
+      <div class="form-group" style="flex: 2; min-width: 220px; margin-bottom: 0;">
+        <label class="form-label" style="font-size: 0.78rem; font-weight: 600; text-transform: uppercase;">Search Users</label>
+        <input type="text" id="user-search" class="form-input form-control" placeholder="Search by username, name, or SID..." onkeyup="filterUsers()" />
+      </div>
+
+      <div class="form-group" style="flex: 1; min-width: 170px; margin-bottom: 0;">
+        <label class="form-label" style="font-size: 0.78rem; font-weight: 600; text-transform: uppercase;">Group Context</label>
+        <select id="user-context-filter" class="form-select" onchange="filterUsers()" style="height: 38px;">
+          <option value="">All Contexts</option>
+          <option value="Lannisters">Lannisters</option>
+          <option value="Baratheon">Baratheon</option>
+          <option value="Small Council">Small Council</option>
+          <option value="Domain Admins">Domain Admins</option>
+          <option value="Built-in / System">Built-in / System</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="flex: 1; min-width: 170px; margin-bottom: 0;">
+        <label class="form-label" style="font-size: 0.78rem; font-weight: 600; text-transform: uppercase;">Privilege Scope</label>
+        <select id="user-privilege-filter" class="form-select" onchange="filterUsers()" style="height: 38px;">
+          <option value="">All Users</option>
+          <option value="privileged">Domain Admins &amp; Administrators</option>
+          <option value="standard">Standard Domain Accounts</option>
+        </select>
+      </div>
+
+      <div style="align-self: flex-end;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetUserFilters()" style="height: 38px; line-height: 24px;">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Users Data Table -->
+  <div class="card card-table">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">User Principals Directory</h3>
+        <p class="card-desc">Active Directory user accounts, group context tags, and associated attack paths</p>
+      </div>
+      <span class="badge badge-outline">{{ users|length }} Users</span>
+    </div>
+    <div class="table-container">
+      <table class="data-table" id="users-table">
+        <thead>
+          <tr>
+            <th>User Principal</th>
+            <th>Group Context</th>
+            <th>Domain &amp; SID</th>
+            <th>Direct Memberships</th>
+            <th>Associated Permissions &amp; Scenarios</th>
+            <th style="text-align: center;">Paths</th>
+            <th style="text-align: right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr class="user-row" 
+              data-username="{{ u.username|lower }}" 
+              data-context="{{ u.context }}" 
+              data-sid="{{ u.sid|lower }}"
+              data-privileged="{{ 'privileged' if u.is_domain_admin else 'standard' }}">
+            <td>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="#5C5752"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
+                <div>
+                  <strong style="font-family: var(--font-mono); font-size: 0.9rem; color: var(--text-primary);">{{ u.username }}</strong>
+                  {% if u.is_domain_admin %}
+                  <span class="inventory-chip chip-privileged">Domain Admin</span>
+                  {% endif %}
+                </div>
+              </div>
+            </td>
+            <td>
+              {% set ctx = u.context|lower %}
+              {% if 'lannister' in ctx %}
+                <span class="badge badge-context-lannister">{{ u.context }}</span>
+              {% elif 'baratheon' in ctx %}
+                <span class="badge badge-context-baratheon">{{ u.context }}</span>
+              {% elif 'council' in ctx %}
+                <span class="badge badge-context-council">{{ u.context }}</span>
+              {% elif 'admin' in ctx %}
+                <span class="badge badge-context-admin">{{ u.context }}</span>
+              {% elif 'system' in ctx or 'built-in' in ctx %}
+                <span class="badge badge-context-system">{{ u.context }}</span>
+              {% else %}
+                <span class="badge badge-context-default">{{ u.context }}</span>
+              {% endif %}
+            </td>
+            <td>
+              <div style="font-size: 0.8rem; color: var(--text-secondary);">{{ u.domain }}</div>
+              <div class="sid-pill" title="{{ u.sid }}">{{ u.sid }}</div>
+            </td>
+            <td>
+              <div style="display: flex; flex-wrap: wrap; gap: 4px; max-width: 190px;">
+                {% for grp in u.groups %}
+                <span class="inventory-chip {% if grp in ('Domain Admins', 'Administrators') %}chip-privileged{% endif %}">
+                  {{ grp }}
+                </span>
+                {% else %}
+                <span style="color: var(--text-muted); font-size: 0.78rem;">None recorded</span>
+                {% endfor %}
+              </div>
+            </td>
+            <td style="max-width: 185px;">
+              {% if u.reference_notes %}
+                {% for note in u.reference_notes %}
+                <div style="font-size: 0.8rem; color: #8B1E1E; font-weight: 500; margin-bottom: 2px;">
+                  &bull; {{ note }}
+                </div>
+                {% endfor %}
+              {% elif u.permissions %}
+                {% for p in u.permissions[:2] %}
+                <div style="font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 2px;">
+                  &bull; {{ p }}
+                </div>
+                {% endfor %}
+                {% if u.permissions|length > 2 %}
+                <span style="font-size: 0.72rem; color: var(--text-muted);">+{{ u.permissions|length - 2 }} more</span>
+                {% endif %}
+              {% else %}
+                <span style="color: var(--text-muted); font-size: 0.78rem;">Standard domain access</span>
+              {% endif %}
+            </td>
+            <td style="text-align: center;">
+              {% if u.paths_count > 0 %}
+              <span class="badge" style="background: #EDDFD2; color: #A85A20; font-family: var(--font-mono); font-weight: 600;">
+                {{ u.paths_count }}
+              </span>
+              {% else %}
+              <span style="color: var(--text-muted); font-size: 0.78rem;">0</span>
+              {% endif %}
+            </td>
+            <td style="text-align: right;">
+              <button type="button" 
+                      class="btn btn-secondary btn-sm" 
+                      onclick="inspectObject('{{ u.id }}', '{{ u.username }}', 'User Principal')"
+                      style="font-size: 0.78rem; padding: 4px 10px;">
+                Inspect
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================================
+     CATEGORY 2: COMPUTERS SECTION
+     ========================================================================= -->
+<div id="section-computers" class="inventory-category-block" style="margin-bottom: 32px; {% if active_tab in ('users', 'groups') %}display: none;{% endif %}">
+  <!-- Dynamic Category Header -->
+  <div class="inventory-header-bar">
+    <div class="inventory-header-title">
+      <h2 id="heading-computers">Computers Inventory</h2>
+      <span class="badge" style="background: var(--bg-surface-tertiary); color: var(--text-primary); border: 1px solid var(--border-default); font-family: var(--font-mono); font-size: 0.8rem;" id="count-computers">
+        {{ computers|length }} Host Record
+      </span>
+    </div>
+    <div style="font-size: 0.85rem; color: var(--text-secondary);">
+      Focused Domain Controller infrastructure for <strong>{{ summary.domain }}</strong>
+    </div>
+  </div>
+
+  <!-- Computers Search & Filter Bar -->
+  <div class="filter-bar" style="background: var(--bg-surface-secondary); padding: 14px 18px; border-radius: 6px; border: 1px solid var(--border-default); margin-bottom: 20px;">
+    <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; width: 100%;">
+      <div class="form-group" style="flex: 2; min-width: 220px; margin-bottom: 0;">
+        <label class="form-label" style="font-size: 0.78rem; font-weight: 600; text-transform: uppercase;">Search Computers</label>
+        <input type="text" id="computer-search" class="form-input form-control" placeholder="Search by computer name, DNS name, or OS..." onkeyup="filterComputers()" />
+      </div>
+
+      <div class="form-group" style="flex: 1; min-width: 200px; margin-bottom: 0;">
+        <label class="form-label" style="font-size: 0.78rem; font-weight: 600; text-transform: uppercase;">Role</label>
+        <select id="computer-status-filter" class="form-select" onchange="filterComputers()" style="height: 38px;">
+          <option value="">All Roles</option>
+          <option value="dc">Domain Controller</option>
+        </select>
+      </div>
+
+      <div style="align-self: flex-end;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetComputerFilters()" style="height: 38px; line-height: 24px;">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Computers Data Table -->
+  <div class="card card-table">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Computer Accounts Directory</h3>
+        <p class="card-desc">Active Directory domain controllers and joined server systems</p>
+      </div>
+      <span class="badge badge-outline">{{ computers|length }} Host{% if computers|length != 1 %}s{% endif %}</span>
+    </div>
+    <div class="table-container">
+      <table class="data-table" id="computers-table">
+        <thead>
+          <tr>
+            <th>Host &amp; Identity</th>
+            <th>DNS Hostname &amp; OS</th>
+            <th>Role &amp; Status</th>
+            <th>Administrators (AdminTo)</th>
+            <th>RDP Access (CanRDP)</th>
+            <th>Inbound ACEs / ACLs</th>
+            <th style="text-align: right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in computers %}
+          <tr class="computer-row" 
+              data-name="{{ c.computer_name|lower }}" 
+              data-dns="{{ c.dns_hostname|lower }}" 
+              data-os="{{ c.os|lower }}"
+              data-status="dc">
+            <td>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="#8B1E1E"><path fill-rule="evenodd" d="M2 5a2 2 0 012-2h12a2 2 0 012 2v7a2 2 0 01-2 2H4a2 2 0 01-2-2V5zm3 1a1 1 0 000 2h10a1 1 0 100-2H5zm-2 9a2 2 0 012-2h10a2 2 0 012 2v1a2 2 0 01-2 2H5a2 2 0 01-2-2v-1z" clip-rule="evenodd"/></svg>
+                <div>
+                  <strong style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--text-primary);">{{ c.computer_name }}</strong>
+                  <div class="mono" style="font-size: 0.72rem; color: var(--text-muted);" title="{{ c.id }}">{{ c.id|truncate(32, True, '...') }}</div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div style="font-size: 0.84rem; font-weight: 600; color: var(--text-primary);">{{ c.dns_hostname }}</div>
+              <div style="font-size: 0.76rem; color: var(--text-secondary);">{{ c.os }}</div>
+            </td>
+            <td>
+              <span class="badge" style="background: #EAD0D0; color: #8B1E1E; font-weight: 600; font-size: 0.76rem; display: inline-block; margin-bottom: 4px;">
+                Primary Connected DC (DC01)
+              </span>
+              <div style="font-size: 0.74rem; color: var(--text-secondary);">
+                {{ c.incoming_count }} incoming / {{ c.outgoing_count }} outgoing edges
+              </div>
+            </td>
+            <td>
+              {% if c.admin_users %}
+              <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+                {% for adm in c.admin_users %}
+                <span class="inventory-chip chip-admin">{{ adm }}</span>
+                {% endfor %}
+              </div>
+              {% else %}
+              <span style="color: var(--text-muted); font-size: 0.78rem;">None recorded</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if c.rdp_groups %}
+              <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+                {% for rdp in c.rdp_groups %}
+                <span class="inventory-chip chip-rdp">{{ rdp }}</span>
+                {% endfor %}
+              </div>
+              {% else %}
+              <span style="color: var(--text-muted); font-size: 0.78rem;">None recorded</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if c.relevant_acls %}
+                {% for acl in c.relevant_acls[:3] %}
+                <div style="font-size: 0.78rem; color: var(--text-primary); margin-bottom: 2px;">
+                  &bull; {{ acl }}
+                </div>
+                {% endfor %}
+              {% else %}
+              <span style="color: var(--text-muted); font-size: 0.78rem;">No relational ACEs</span>
+              {% endif %}
+            </td>
+            <td style="text-align: right;">
+              <button type="button" 
+                      class="btn btn-secondary btn-sm" 
+                      onclick="inspectObject('{{ c.id }}', '{{ c.computer_name }}', 'Domain Controller')"
+                      style="font-size: 0.78rem; padding: 4px 10px;">
+                Inspect
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================================
+     CATEGORY 3: GROUPS SECTION
+     ========================================================================= -->
+<div id="section-groups" class="inventory-category-block" style="margin-bottom: 32px; {% if active_tab in ('users', 'computers') %}display: none;{% endif %}">
+  <!-- Dynamic Category Header -->
+  <div class="inventory-header-bar">
+    <div class="inventory-header-title">
+      <h2 id="heading-groups">Groups Inventory</h2>
+      <span class="badge" style="background: var(--bg-surface-tertiary); color: var(--text-primary); border: 1px solid var(--border-default); font-family: var(--font-mono); font-size: 0.8rem;" id="count-groups">
+        {{ groups|length }} Group Records
+      </span>
+    </div>
+    <div style="font-size: 0.85rem; color: var(--text-secondary);">
+      Focused security groups and administrative containers for <strong>{{ summary.domain }}</strong>
+    </div>
+  </div>
+
+  <!-- Groups Search & Filter Bar -->
+  <div class="filter-bar" style="background: var(--bg-surface-secondary); padding: 14px 18px; border-radius: 6px; border: 1px solid var(--border-default); margin-bottom: 20px;">
+    <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; width: 100%;">
+      <div class="form-group" style="flex: 2; min-width: 220px; margin-bottom: 0;">
+        <label class="form-label" style="font-size: 0.78rem; font-weight: 600; text-transform: uppercase;">Search Groups</label>
+        <input type="text" id="group-search" class="form-input form-control" placeholder="Search by group name or member..." onkeyup="filterGroups()" />
+      </div>
+
+      <div class="form-group" style="flex: 1; min-width: 170px; margin-bottom: 0;">
+        <label class="form-label" style="font-size: 0.78rem; font-weight: 600; text-transform: uppercase;">Group Scope</label>
+        <select id="group-scope-filter" class="form-select" onchange="filterGroups()" style="height: 38px;">
+          <option value="">All Scopes</option>
+          <option value="Global">Global</option>
+          <option value="Domain Local">Domain Local</option>
+          <option value="Universal">Universal</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="flex: 1; min-width: 200px; margin-bottom: 0;">
+        <label class="form-label" style="font-size: 0.78rem; font-weight: 600; text-transform: uppercase;">Group Category</label>
+        <select id="group-category-filter" class="form-select" onchange="filterGroups()" style="height: 38px;">
+          <option value="">All Groups</option>
+          <option value="seven_kingdoms">Seven Kingdoms Groups</option>
+          <option value="privileged">Privileged &amp; Admin Groups</option>
+          <option value="cross_forest">Cross-Forest (AcrossTheNarrowSea)</option>
+        </select>
+      </div>
+
+      <div style="align-self: flex-end;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetGroupFilters()" style="height: 38px; line-height: 24px;">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Groups Data Table -->
+  <div class="card card-table">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Security Groups Directory</h3>
+        <p class="card-desc">Directory security groups, memberships, and privileged delegations</p>
+      </div>
+      <span class="badge badge-outline">{{ groups|length }} Groups</span>
+    </div>
+    <div class="table-container">
+      <table class="data-table" id="groups-table">
+        <thead>
+          <tr>
+            <th>Group Name</th>
+            <th>Scope &amp; Domain</th>
+            <th style="text-align: center;">Members</th>
+            <th>Direct Members Preview</th>
+            <th>Relevant Permissions &amp; Delegations</th>
+            <th style="text-align: right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for g in groups %}
+          {% set is_sk = g.group_name in ('Lannister', 'Baratheon', 'Small Council', 'DragonStone', 'KingsGuard', 'AcrossTheNarrowSea', 'Domain Admins', 'DragonRider') %}
+          <tr class="group-row" 
+              data-name="{{ g.group_name|lower }}" 
+              data-scope="{{ g.scope }}" 
+              data-privileged="{{ 'true' if g.is_privileged else 'false' }}"
+              data-sk="{{ 'true' if is_sk else 'false' }}"
+              data-crossforest="{{ 'true' if g.is_cross_forest else 'false' }}"
+              data-members="{% for m in g.members %}{{ m.label|lower }} {% endfor %}">
+            <td>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="{% if g.is_privileged %}#8B1E1E{% elif g.is_cross_forest %}#5D3B73{% else %}#5C5752{% endif %}"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"/></svg>
+                <div>
+                  <strong style="font-family: var(--font-mono); font-size: 0.9rem; color: var(--text-primary);">{{ g.group_name }}</strong>
+                  {% if g.is_privileged %}
+                  <span class="inventory-chip chip-privileged">Privileged</span>
+                  {% elif g.is_cross_forest %}
+                  <span class="inventory-chip chip-crossforest">Cross-Forest</span>
+                  {% elif is_sk %}
+                  <span class="inventory-chip" style="background: rgba(13, 148, 136, 0.1); color: var(--accent-primary); border-color: rgba(13, 148, 136, 0.25);">Seven Kingdoms</span>
+                  {% endif %}
+                </div>
+              </div>
+            </td>
+            <td>
+              <span class="badge badge-outline" style="font-size: 0.75rem;">
+                {{ g.scope }}
+              </span>
+              <div style="font-size: 0.74rem; color: var(--text-secondary); margin-top: 2px;">{{ g.domain }}</div>
+            </td>
+            <td style="text-align: center;">
+              <span class="badge" style="background: var(--bg-surface-tertiary); color: var(--text-primary); border: 1px solid var(--border-default); font-family: var(--font-mono); font-size: 0.78rem;">
+                {{ g.member_count }}
+              </span>
+            </td>
+            <td>
+              <div style="display: flex; flex-wrap: wrap; gap: 4px; max-width: 260px;">
+                {% for m in g.members[:4] %}
+                <span class="inventory-chip">{{ m.label }}</span>
+                {% endfor %}
+                {% if g.members|length > 4 %}
+                <span style="font-size: 0.74rem; color: var(--text-muted); align-self: center;">+{{ g.members|length - 4 }} more</span>
+                {% elif g.members|length == 0 %}
+                <span style="color: var(--text-muted); font-size: 0.78rem;">0 direct members</span>
+                {% endif %}
+              </div>
+            </td>
+            <td>
+              {% if g.permissions %}
+              <div style="display: flex; flex-direction: column; gap: 3px;">
+                {% for p in g.permissions %}
+                <div style="font-size: 0.78rem; color: var(--text-primary);">
+                  &bull; <strong>{{ p.right }}</strong> on <span class="mono">{{ p.target_label }}</span>
+                </div>
+                {% endfor %}
+              </div>
+              {% elif g.is_cross_forest %}
+              <span style="font-size: 0.78rem; color: #5D3B73; font-weight: 500;">GenericAll on KINGSLANDING DC (Cross-Forest)</span>
+              {% else %}
+              <span style="color: var(--text-muted); font-size: 0.78rem;">No explicit outgoing graph ACEs</span>
+              {% endif %}
+            </td>
+            <td style="text-align: right;">
+              <button type="button" 
+                      class="btn btn-secondary btn-sm" 
+                      onclick="inspectObject('{{ g.id }}', '{{ g.group_name }}', 'Security Group')"
+                      style="font-size: 0.78rem; padding: 4px 10px;">
+                Inspect
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================================
+     INTERACTIVE DETAIL PANEL (SLIDE-OVER DRAWER)
+     ========================================================================= -->
+<div class="drawer-backdrop" id="drawer-backdrop" onclick="closeDrawer()"></div>
+<div class="inventory-drawer" id="inventory-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-obj-name">
+  <div class="drawer-header">
+    <div>
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+        <span class="badge" id="drawer-type-badge" style="background: var(--bg-surface-tertiary); color: var(--text-primary); border: 1px solid var(--border-default); font-size: 0.72rem; text-transform: uppercase;">
+          AD Object
+        </span>
+        <h3 class="drawer-title" id="drawer-obj-name" style="margin: 0;">Object Name</h3>
+      </div>
+      <div class="drawer-subtitle" id="drawer-obj-id">Identifier</div>
+    </div>
+    <button type="button" class="drawer-close" onclick="closeDrawer()" aria-label="Close detail panel">&times;</button>
+  </div>
+
+  <div class="drawer-content" id="drawer-body">
+    <!-- Populated dynamically via JS -->
+    <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
+      Loading relationships...
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Four Category Switching (ALL / USERS / COMPUTERS / GROUPS)
+function switchCategory(cat) {
+  const valid = ['all', 'users', 'computers', 'groups'];
+  if (!valid.includes(cat)) cat = 'all';
+
+  // Update button active state
+  valid.forEach(c => {
+    const btn = document.getElementById('tab-btn-' + c);
+    if (btn) {
+      if (c === cat) {
+        btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
+      } else {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-selected', 'false');
+      }
+    }
+  });
+
+  const secUsers = document.getElementById('section-users');
+  const secComputers = document.getElementById('section-computers');
+  const secGroups = document.getElementById('section-groups');
+
+  if (cat === 'all') {
+    if (secUsers) secUsers.style.display = 'block';
+    if (secComputers) secComputers.style.display = 'block';
+    if (secGroups) secGroups.style.display = 'block';
+  } else if (cat === 'users') {
+    if (secUsers) secUsers.style.display = 'block';
+    if (secComputers) secComputers.style.display = 'none';
+    if (secGroups) secGroups.style.display = 'none';
+  } else if (cat === 'computers') {
+    if (secUsers) secUsers.style.display = 'none';
+    if (secComputers) secComputers.style.display = 'block';
+    if (secGroups) secGroups.style.display = 'none';
+  } else if (cat === 'groups') {
+    if (secUsers) secUsers.style.display = 'none';
+    if (secComputers) secComputers.style.display = 'none';
+    if (secGroups) secGroups.style.display = 'block';
+  }
+
+  // Update URL without full page reload
+  const url = new URL(window.location.href);
+  url.searchParams.set('tab', cat);
+  window.history.replaceState({}, '', url.toString());
+}
+
+// Client-side Users Search and Filter
+function filterUsers() {
+  const query = (document.getElementById('user-search').value || '').toLowerCase().trim();
+  const context = (document.getElementById('user-context-filter').value || '').trim();
+  const priv = (document.getElementById('user-privilege-filter').value || '').trim();
+
+  const rows = document.querySelectorAll('#users-table .user-row');
+  let visibleCount = 0;
+
+  rows.forEach(r => {
+    const uname = r.dataset.username || '';
+    const ucontext = r.dataset.context || '';
+    const usid = r.dataset.sid || '';
+    const upriv = r.dataset.privileged || '';
+
+    let matchQ = !query || uname.includes(query) || usid.includes(query);
+    let matchContext = !context || ucontext === context;
+    let matchPriv = !priv || upriv === priv;
+
+    if (matchQ && matchContext && matchPriv) {
+      r.style.display = '';
+      visibleCount++;
+    } else {
+      r.style.display = 'none';
+    }
+  });
+
+  const countBadge = document.getElementById('count-users');
+  if (countBadge) countBadge.textContent = visibleCount + ' User Records';
+}
+
+function resetUserFilters() {
+  document.getElementById('user-search').value = '';
+  document.getElementById('user-context-filter').value = '';
+  document.getElementById('user-privilege-filter').value = '';
+  filterUsers();
+}
+
+// Client-side Computers Search and Filter
+function filterComputers() {
+  const query = (document.getElementById('computer-search').value || '').toLowerCase().trim();
+  const status = (document.getElementById('computer-status-filter').value || '').trim();
+
+  const rows = document.querySelectorAll('#computers-table .computer-row');
+  let visibleCount = 0;
+
+  rows.forEach(r => {
+    const name = r.dataset.name || '';
+    const dns = r.dataset.dns || '';
+    const os = r.dataset.os || '';
+    const rstatus = r.dataset.status || '';
+
+    let matchQ = !query || name.includes(query) || dns.includes(query) || os.includes(query);
+    let matchStatus = !status || rstatus === status;
+
+    if (matchQ && matchStatus) {
+      r.style.display = '';
+      visibleCount++;
+    } else {
+      r.style.display = 'none';
+    }
+  });
+
+  const countBadge = document.getElementById('count-computers');
+  if (countBadge) countBadge.textContent = visibleCount + ' Host Record';
+}
+
+function resetComputerFilters() {
+  document.getElementById('computer-search').value = '';
+  document.getElementById('computer-status-filter').value = '';
+  filterComputers();
+}
+
+// Client-side Groups Search and Filter
+function filterGroups() {
+  const query = (document.getElementById('group-search').value || '').toLowerCase().trim();
+  const scope = (document.getElementById('group-scope-filter').value || '').trim();
+  const cat = (document.getElementById('group-category-filter').value || '').trim();
+
+  const rows = document.querySelectorAll('#groups-table .group-row');
+  let visibleCount = 0;
+
+  rows.forEach(r => {
+    const name = r.dataset.name || '';
+    const rscope = r.dataset.scope || '';
+    const rpriv = r.dataset.privileged === 'true';
+    const rsk = r.dataset.sk === 'true';
+    const rcross = r.dataset.crossforest === 'true';
+    const members = r.dataset.members || '';
+
+    let matchQ = !query || name.includes(query) || members.includes(query);
+    let matchScope = !scope || rscope === scope;
+    let matchCat = true;
+    if (cat === 'seven_kingdoms') matchCat = rsk;
+    else if (cat === 'privileged') matchCat = rpriv;
+    else if (cat === 'cross_forest') matchCat = rcross;
+
+    if (matchQ && matchScope && matchCat) {
+      r.style.display = '';
+      visibleCount++;
+    } else {
+      r.style.display = 'none';
+    }
+  });
+
+  const countBadge = document.getElementById('count-groups');
+  if (countBadge) countBadge.textContent = visibleCount + ' Group Records';
+}
+
+function resetGroupFilters() {
+  document.getElementById('group-search').value = '';
+  document.getElementById('group-scope-filter').value = '';
+  document.getElementById('group-category-filter').value = '';
+  filterGroups();
+}
+
+// Relationship Inspector Drawer
+function inspectObject(nodeId, nodeLabel, typeName) {
+  const drawer = document.getElementById('inventory-drawer');
+  const backdrop = document.getElementById('drawer-backdrop');
+  const titleEl = document.getElementById('drawer-obj-name');
+  const idEl = document.getElementById('drawer-obj-id');
+  const badgeEl = document.getElementById('drawer-type-badge');
+  const bodyEl = document.getElementById('drawer-body');
+
+  titleEl.textContent = nodeLabel;
+  idEl.textContent = nodeId;
+  badgeEl.textContent = typeName;
+  bodyEl.innerHTML = '<div style="text-align:center; padding:40px; color:var(--text-secondary);"><span class="mono">Loading authoritative relationships...</span></div>';
+
+  drawer.classList.add('open');
+  backdrop.classList.add('open');
+  document.body.style.overflow = 'hidden';
+
+  // Fetch categorized relationships from backend
+  const encodedId = encodeURIComponent(nodeId);
+  fetch('/api/stage3/inventory/object/' + encodedId)
+    .then(res => {
+      if (!res.ok) throw new Error('Failed to load relationships');
+      return res.json();
+    })
+    .then(data => {
+      renderInspector(data, nodeLabel, nodeId);
+    })
+    .catch(err => {
+      bodyEl.innerHTML = '<div style="padding:20px; color:#A85A20;">Could not load relationship details: ' + err.message + '</div>';
+    });
+}
+
+function renderInspector(data, nodeLabel, nodeId) {
+  const bodyEl = document.getElementById('drawer-body');
+  const node = data.node || {};
+  const props = node.properties || {};
+  const ident = node.identifiers || {};
+  const direct = data.direct_memberships || {};
+  const admin = data.administrative || {};
+  const rdp = data.rdp || {};
+  const acls = data.acls || {};
+  const cross = data.cross_forest || [];
+
+  let html = '';
+
+  // 1. Account / Object Metadata Card
+  html += `
+    <div class="rel-section">
+      <div class="rel-section-header">
+        <span>Object Identity</span>
+      </div>
+      <div style="font-size:0.84rem; display:flex; flex-direction:column; gap:6px;">
+        <div><strong>Domain:</strong> <span class="mono">${props.domain || 'SEVENKINGDOMS.LOCAL'}</span></div>
+        <div><strong>SID:</strong> <span class="mono" style="word-break:break-all;">${ident.sid || nodeId}</span></div>
+        ${ident.dn ? `<div><strong>Distinguished Name:</strong> <span class="mono" style="word-break:break-all; font-size:0.76rem;">${ident.dn}</span></div>` : ''}
+        ${props.operating_system ? `<div><strong>OS:</strong> ${props.operating_system}</div>` : ''}
+      </div>
+    </div>
+  `;
+
+  // 2. Direct Memberships
+  const inboundMems = direct.inbound_members || [];
+  const outboundGrps = direct.outbound_groups || [];
+  html += `
+    <div class="rel-section">
+      <div class="rel-section-header">
+        <span>1. Direct Memberships</span>
+        <span class="rel-section-count">${inboundMems.length + outboundGrps.length}</span>
+      </div>
+      <div style="margin-bottom:8px; font-size:0.8rem; color:var(--text-secondary);">Parent Group Memberships:</div>
+      ${outboundGrps.length > 0 ? `
+        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:12px;">
+          ${outboundGrps.map(g => `<span class="inventory-chip chip-privileged">${escapeHtml(g.label)}</span>`).join('')}
+        </div>
+      ` : '<div style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:12px;">None</div>'}
+
+      ${inboundMems.length > 0 ? `
+        <div style="margin-bottom:6px; font-size:0.8rem; color:var(--text-secondary);">Inbound Members (${inboundMems.length}):</div>
+        <ul class="rel-list">
+          ${inboundMems.map(m => `
+            <li class="rel-item">
+              <span class="rel-item-name">${escapeHtml(m.label)}</span>
+              <span class="rel-item-badge">${escapeHtml(m.type)}</span>
+            </li>
+          `).join('')}
+        </ul>
+      ` : ''}
+    </div>
+  `;
+
+  // 3. Administrative Associations
+  const adminTargets = admin.targets || [];
+  const adminSources = admin.sources || [];
+  html += `
+    <div class="rel-section">
+      <div class="rel-section-header">
+        <span>2. Administrative Association (AdminTo)</span>
+        <span class="rel-section-count">${adminTargets.length + adminSources.length}</span>
+      </div>
+      ${adminTargets.length > 0 ? `
+        <div style="margin-bottom:6px; font-size:0.8rem; color:var(--text-secondary);">Has Administrative Rights Over:</div>
+        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:12px;">
+          ${adminTargets.map(t => `<span class="inventory-chip chip-admin">${escapeHtml(t.label)}</span>`).join('')}
+        </div>
+      ` : ''}
+      ${adminSources.length > 0 ? `
+        <div style="margin-bottom:6px; font-size:0.8rem; color:var(--text-secondary);">Administered by:</div>
+        <div style="display:flex; flex-wrap:wrap; gap:4px;">
+          ${adminSources.map(s => `<span class="inventory-chip chip-admin">${escapeHtml(s.label)}</span>`).join('')}
+        </div>
+      ` : ''}
+      ${adminTargets.length === 0 && adminSources.length === 0 ? '<div style="font-size:0.8rem; color:var(--text-secondary);">No explicit AdminTo edges.</div>' : ''}
+    </div>
+  `;
+
+  // 4. RDP Permissions
+  const rdpTargets = rdp.targets || [];
+  const rdpSources = rdp.sources || [];
+  html += `
+    <div class="rel-section">
+      <div class="rel-section-header">
+        <span>3. RDP Permissions (CanRDP)</span>
+        <span class="rel-section-count">${rdpTargets.length + rdpSources.length}</span>
+      </div>
+      ${rdpTargets.length > 0 ? `
+        <div style="margin-bottom:6px; font-size:0.8rem; color:var(--text-secondary);">Can RDP to:</div>
+        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:12px;">
+          ${rdpTargets.map(t => `<span class="inventory-chip chip-rdp">${escapeHtml(t.label)}</span>`).join('')}
+        </div>
+      ` : ''}
+      ${rdpSources.length > 0 ? `
+        <div style="margin-bottom:6px; font-size:0.8rem; color:var(--text-secondary);">RDP Delegated to:</div>
+        <div style="display:flex; flex-wrap:wrap; gap:4px;">
+          ${rdpSources.map(s => `<span class="inventory-chip chip-rdp">${escapeHtml(s.label)}</span>`).join('')}
+        </div>
+      ` : ''}
+      ${rdpTargets.length === 0 && rdpSources.length === 0 ? '<div style="font-size:0.8rem; color:var(--text-secondary);">No RDP delegation edges.</div>' : ''}
+    </div>
+  `;
+
+  // 5. ACL Permissions
+  const outAcls = acls.outgoing || [];
+  const inAcls = acls.incoming || [];
+  html += `
+    <div class="rel-section">
+      <div class="rel-section-header">
+        <span>4. Active Directory ACL Permissions</span>
+        <span class="rel-section-count">${outAcls.length + inAcls.length}</span>
+      </div>
+      ${outAcls.length > 0 ? `
+        <div style="margin-bottom:6px; font-size:0.8rem; color:var(--text-secondary);">Holds Outgoing ACEs Over:</div>
+        <ul class="rel-list" style="margin-bottom:12px;">
+          ${outAcls.slice(0, 10).map(a => `
+            <li class="rel-item">
+              <div>
+                <strong style="color:#C46830;">${escapeHtml(a.right)}</strong> on 
+                <span class="rel-item-name">${escapeHtml(a.target_label)}</span>
+              </div>
+              <span class="rel-item-badge">${escapeHtml(a.target_type)}</span>
+            </li>
+          `).join('')}
+          ${outAcls.length > 10 ? `<li style="font-size:0.75rem; color:var(--text-secondary); text-align:center;">+${outAcls.length - 10} more outgoing ACEs</li>` : ''}
+        </ul>
+      ` : ''}
+      ${inAcls.length > 0 ? `
+        <div style="margin-bottom:6px; font-size:0.8rem; color:var(--text-secondary);">Controlled by Inbound ACEs (${inAcls.length}):</div>
+        <ul class="rel-list">
+          ${inAcls.slice(0, 8).map(a => `
+            <li class="rel-item">
+              <div>
+                <span class="rel-item-name">${escapeHtml(a.source_label)}</span>
+                <span style="color:#A85A20; font-size:0.78rem;">(${escapeHtml(a.right)})</span>
+              </div>
+              <span class="rel-item-badge">${escapeHtml(a.source_type)}</span>
+            </li>
+          `).join('')}
+          ${inAcls.length > 8 ? `<li style="font-size:0.75rem; color:var(--text-secondary); text-align:center;">+${inAcls.length - 8} more inbound ACEs</li>` : ''}
+        </ul>
+      ` : ''}
+      ${outAcls.length === 0 && inAcls.length === 0 ? '<div style="font-size:0.8rem; color:var(--text-secondary);">No dangerous or administrative ACLs recorded.</div>' : ''}
+    </div>
+  `;
+
+  // 6. Cross-Forest Relationships
+  if (cross && cross.length > 0) {
+    html += `
+      <div class="rel-section" style="border-left: 3px solid #5D3B73;">
+        <div class="rel-section-header">
+          <span style="color:#B496C4;">5. Cross-Forest Relationship</span>
+        </div>
+        ${cross.map(c => `<div style="font-size:0.84rem; color:var(--text-primary); margin-bottom:4px;">&bull; ${escapeHtml(c)}</div>`).join('')}
+      </div>
+    `;
+  }
+
+  // 7. Graph Navigation Action
+  html += `
+    <div style="display:flex; gap:10px; margin-top:8px;">
+      <a href="/dashboard/stage3/attack-graph?highlight=${encodeURIComponent(nodeId)}" class="btn btn-secondary btn-sm" style="flex:1; text-align:center;">
+        Inspect in Attack Graph &rarr;
+      </a>
+      <a href="/dashboard/investigate?search=${encodeURIComponent(nodeLabel)}" class="btn btn-secondary btn-sm" style="flex:1; text-align:center;">
+        Principal Lookup &rarr;
+      </a>
+    </div>
+  `;
+
+  bodyEl.innerHTML = html;
+}
+
+function closeDrawer() {
+  const drawer = document.getElementById('inventory-drawer');
+  const backdrop = document.getElementById('drawer-backdrop');
+  if (drawer) drawer.classList.remove('open');
+  if (backdrop) backdrop.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// ESC key closes drawer
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    closeDrawer();
+  }
+});
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// Initialize active tab from URL or default to ALL
+document.addEventListener('DOMContentLoaded', function() {
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  if (tab && ['all', 'users', 'computers', 'groups'].includes(tab.toLowerCase())) {
+    switchCategory(tab.toLowerCase());
+  } else {
+    switchCategory('all');
+  }
+});
+</script>
+{% endblock %}

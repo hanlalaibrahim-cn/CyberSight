@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}User Management — CyberSight Security Console{% endblock %}
+{% block page_title %}Administrative User Management{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">User Management</span>
+{% endblock %}
+
+{% block content %}
+<div class="card card-table">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Authorized System Accounts</h2>
+      <p class="card-desc">Console authentication users managed in data/users.json with Argon2id credentials</p>
+    </div>
+    <span class="badge badge-outline">{{ users|length }} Total Users</span>
+  </div>
+
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>User ID</th>
+          <th>Username</th>
+          <th>Display Name</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Must Change Password</th>
+          <th>Last Login</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td><span class="badge badge-outline badge-mono">{{ u.id[:8] }}...</span></td>
+          <td><strong>{{ u.username }}</strong></td>
+          <td>{{ u.display_name }}</td>
+          <td>
+            <span class="badge badge-{{ 'critical' if u.role == 'administrator' else 'outline' }}">
+              {{ u.role|capitalize }}
+            </span>
+          </td>
+          <td>
+            <span class="badge badge-{{ 'success' if u.active else 'outline' }}">
+              {{ 'Active' if u.active else 'Disabled' }}
+            </span>
+          </td>
+          <td>
+            {% if u.must_change_password %}
+              <span class="badge badge-pending">Yes (Pending Setup)</span>
+            {% else %}
+              <span class="badge badge-outline">No</span>
+            {% endif %}
+          </td>
+          <td style="font-size:0.78rem; color:var(--text-secondary);">
+            {{ u.last_login[:19]|replace('T', ' ') if u.last_login else 'Never' }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,465 @@
+{% extends "base.html" %}
+{% block title %}Attack Path Step-Through: {{ path_id }} — CyberSight{% endblock %}
+{% block page_title %}Attack Path Step-Through: {{ path_id }}{% endblock %}
+
+{% block extra_head %}
+<script src="{{ url_for('static', filename='js/cytoscape.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dagre.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/cytoscape-dagre.js') }}"></script>
+{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-item"><a href="{{ url_for('stage3.attack_paths') }}" style="color:var(--text-muted);text-decoration:none;">Attack Paths</a></span>
+<span class="breadcrumb-separator">/</span>
+<span class="breadcrumb-current">{{ path_id }}</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3.attack_paths') }}" class="btn btn-secondary btn-sm">
+  ← Back to Attack Paths
+</a>
+<button id="btn-export-png" class="btn btn-secondary btn-sm" title="Export High-Res Graph Image">
+  <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+  Export PNG
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Path Summary Card -->
+<div class="card" style="margin-bottom: 16px; padding: 16px 20px;">
+  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;">
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+      <span class="badge badge-outline badge-mono" style="font-size: 0.85rem; padding: 4px 10px;">{{ path_id }}</span>
+      <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.05rem;">
+        <span style="color: var(--accent-primary);">{{ graph_data.meta.start_principal.label }}</span>
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="var(--text-muted)"><path fill-rule="evenodd" d="M12.293 5.293a1 1 0 011.414 0l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+        <span style="color: var(--severity-critical);">{{ graph_data.meta.target_asset.label }}</span>
+      </div>
+      <span class="badge badge-outline">{{ graph_data.meta.hops }} hop{{ 's' if graph_data.meta.hops != 1 else '' }}</span>
+    </div>
+
+    <!-- Step-Through Player Controls -->
+    <div style="display: flex; align-items: center; gap: 8px; background: var(--bg-surface-secondary); padding: 6px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-default);">
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-player-reset" title="Restart to Step 1">↺</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-player-prev" title="Previous Step">◀ Prev</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-player-play" style="min-width: 72px;">▶ Play</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-player-next" title="Next Step">Next ▶</button>
+      <div style="border-left: 1px solid var(--border-default); height: 20px; margin: 0 4px;"></div>
+      <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap;">
+        Step <span id="current-step-num" style="color: var(--accent-primary);">1</span> / <span id="total-steps-num">{{ graph_data.edges|length }}</span>
+      </span>
+      <select id="player-speed" class="form-select" style="padding: 2px 6px; font-size: 0.75rem; height: 28px; width: auto;">
+        <option value="2500" selected>1x</option>
+        <option value="1500">1.5x</option>
+        <option value="1000">2x</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Interactive Step Chain Breadcrumb Bar -->
+  <div id="step-breadcrumb-bar" style="display: flex; align-items: center; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-default); overflow-x: auto;">
+    <!-- Populated dynamically via JS -->
+  </div>
+</div>
+
+<!-- Graph Canvas and Step Explanation Panel Grid -->
+<div style="display: grid; grid-template-columns: 1fr 360px; gap: 16px; align-items: start;">
+  <!-- Cytoscape Graph Viewport -->
+  <div style="position: relative; height: 580px; background: var(--surface); border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-card);">
+    <!-- Subtle Grid -->
+    <div style="position: absolute; inset: 0; background-image: radial-gradient(var(--border) 1px, transparent 1px); background-size: 20px 20px; opacity: 0.6; pointer-events: none;"></div>
+
+    <!-- Quick Zoom Controls -->
+    <div style="position: absolute; top: 12px; left: 12px; z-index: 10; display: flex; flex-direction: column; gap: 4px; background: var(--surface); padding: 4px; border: 1px solid var(--border-default); border-radius: var(--radius-sm); box-shadow: var(--shadow-md);">
+      <button class="btn btn-secondary btn-sm" id="btn-zoom-in" style="padding: 4px 8px; font-weight: bold;">+</button>
+      <button class="btn btn-secondary btn-sm" id="btn-zoom-out" style="padding: 4px 8px; font-weight: bold;">−</button>
+      <button class="btn btn-secondary btn-sm" id="btn-fit" style="padding: 4px 6px; font-size: 0.7rem; font-weight: 600;">FIT</button>
+    </div>
+
+    <!-- Canvas -->
+    <div id="cy-main" style="width: 100%; height: 100%;"></div>
+  </div>
+
+  <!-- Step Explanation & Intelligence Panel -->
+  <div class="card" style="height: 580px; display: flex; flex-direction: column; overflow: hidden; margin: 0;">
+    <div class="card-header" style="padding-bottom: 12px; border-bottom: 1px solid var(--border-default);">
+      <div>
+        <span class="badge badge-outline badge-mono" id="panel-hop-badge">Hop 1</span>
+        <h3 class="card-title" id="panel-step-title" style="margin-top: 4px; font-size: 1.05rem;">Traversal Analysis</h3>
+      </div>
+    </div>
+    
+    <div class="card-body" style="flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px;">
+      <!-- Hop Transition Box -->
+      <div style="background: var(--bg-surface-secondary); border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: 12px;">
+        <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">Transition Relationship</div>
+        <div id="panel-edge-label" class="mono" style="font-size: 0.95rem; font-weight: 700; color: var(--accent-primary);">Loading...</div>
+        <div id="panel-edge-state" style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 2px;"></div>
+      </div>
+
+      <!-- Tradecraft & Security Note -->
+      <div>
+        <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted);">Adversary Tradecraft &amp; Note</label>
+        <p id="panel-edge-note" style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.45; background: var(--bg-surface-secondary); padding: 10px 12px; border-radius: var(--radius-sm); border-left: 3px solid var(--accent-primary);">
+          Select or play a step to review security tradecraft.
+        </p>
+      </div>
+
+      <!-- Source & Target Nodes -->
+      <div class="grid-2">
+        <div style="background: var(--bg-surface-secondary); border: 1px solid var(--border-default); padding: 8px 10px; border-radius: var(--radius-sm);">
+          <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase;">From Principal</div>
+          <div id="panel-node-source" class="mono" style="font-size: 0.8rem; font-weight: 600; color: var(--text-primary); word-break: break-all;"></div>
+        </div>
+        <div style="background: var(--bg-surface-secondary); border: 1px solid var(--border-default); padding: 8px 10px; border-radius: var(--radius-sm);">
+          <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase;">To Target</div>
+          <div id="panel-node-target" class="mono" style="font-size: 0.8rem; font-weight: 600; color: var(--severity-critical); word-break: break-all;"></div>
+        </div>
+      </div>
+
+      <!-- Remediation Recommendation -->
+      <div>
+        <label class="form-label" style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted);">Remediation Recommendation</label>
+        <div id="panel-remediation-tip" style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.4; background: var(--bg-surface-secondary); padding: 10px 12px; border-radius: var(--radius-sm); border: 1px dashed var(--border-default);">
+          Severing this edge breaks the adversary's progression towards domain compromise.
+        </div>
+      </div>
+
+      <!-- One-click action buttons -->
+      <div style="margin-top: auto; display: flex; gap: 8px;">
+        <a href="{{ url_for('stage3.remediation_center') }}" class="btn btn-primary btn-sm" style="flex:1; text-align:center;">Simulate Severing</a>
+        <a href="{{ url_for('stage3.detection_engineering') }}" class="btn btn-secondary btn-sm" style="flex:1; text-align:center;">Detection Rule</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Embedded Path JSON -->
+<script id="graph-data" type="application/json">{{ graph_data | tojson }}</script>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function() {
+  'use strict';
+
+  var raw = JSON.parse(document.getElementById('graph-data').textContent);
+  var edgesData = raw.edges || [];
+  var nodesData = raw.nodes || [];
+  var currentStep = 0;
+  var isPlaying = false;
+  var playTimer = null;
+
+  if (typeof cytoscapeDagre !== 'undefined' && typeof cytoscape !== 'undefined') {
+    cytoscape.use(cytoscapeDagre);
+  }
+
+  var NODE_THEME = {
+    user:          { bg: '#EFF6FF', border: '#3B82F6', text: '#1E40AF' },
+    group:         { bg: '#F0FDF4', border: '#22C55E', text: '#166534' },
+    computer:      { bg: '#FEF3C7', border: '#F59E0B', text: '#92400E' },
+    cert_template: { bg: '#FFF1F2', border: '#F43F5E', text: '#9F1239' },
+    enterprise_ca: { bg: '#F5F3FF', border: '#8B5CF6', text: '#5B21B6' },
+    domain:        { bg: '#EEF2FF', border: '#6366F1', text: '#3730A3' },
+    ou:            { bg: '#F1F5F9', border: '#94A3B8', text: '#334155' },
+    gpo:           { bg: '#F0FDFA', border: '#14B8A6', text: '#115E59' },
+    ad_object:     { bg: '#F8FAFC', border: '#CBD5E1', text: '#475569' }
+  };
+
+  var elements = [];
+
+  nodesData.forEach(function(n) {
+    elements.push({
+      group: 'nodes',
+      data: {
+        id: n.id,
+        label: n.label,
+        type: n.type,
+        isSource: n.is_source,
+        isTarget: n.is_target,
+        properties: n.properties || {}
+      }
+    });
+  });
+
+  edgesData.forEach(function(e, idx) {
+    elements.push({
+      group: 'edges',
+      data: {
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        label: e.label,
+        edge_type: e.edge_type,
+        classification: e.classification,
+        note: e.note,
+        relationship_state: e.relationship_state,
+        stepIndex: idx
+      }
+    });
+  });
+
+  var cy = cytoscape({
+    container: document.getElementById('cy-main'),
+    elements: elements,
+    layout: (typeof cytoscapeDagre !== 'undefined') ? 
+      { name: 'dagre', rankDir: 'LR', nodeSep: 50, rankSep: 90, padding: 40 } : 
+      { name: 'breadthfirst', directed: true, padding: 50, spacingFactor: 1.5, rankDir: 'LR' },
+    style: [
+      {
+        selector: 'node',
+        style: {
+          'shape': 'round-rectangle',
+          'background-color': function(e) {
+            var th = NODE_THEME[e.data('type')] || NODE_THEME.ad_object;
+            return th.bg;
+          },
+          'label': 'data(label)',
+          'font-size': '11px',
+          'font-weight': 600,
+          'font-family': 'Inter, -apple-system, sans-serif',
+          'text-valign': 'center',
+          'text-halign': 'center',
+          'color': function(e) {
+            var th = NODE_THEME[e.data('type')] || NODE_THEME.ad_object;
+            return th.text;
+          },
+          'width': 'label',
+          'height': '38px',
+          'padding': '14px',
+          'border-radius': '8px',
+          'border-width': function(e) { return (e.data('isSource') || e.data('isTarget')) ? 2.5 : 1.5; },
+          'border-color': function(e) {
+            if (e.data('isSource')) return '#2563EB';
+            if (e.data('isTarget')) return '#DC2626';
+            var th = NODE_THEME[e.data('type')] || NODE_THEME.ad_object;
+            return th.border;
+          },
+          'transition-property': 'background-color, border-color, opacity, shadow-blur',
+          'transition-duration': '0.2s'
+        }
+      },
+      {
+        selector: 'node.active-step-node',
+        style: {
+          'border-width': 3.5,
+          'border-color': '#0D9488',
+          'shadow-blur': 14,
+          'shadow-color': 'rgba(13, 148, 136, 0.4)',
+          'opacity': 1
+        }
+      },
+      {
+        selector: 'node.dimmed',
+        style: {
+          'opacity': 0.25
+        }
+      },
+      {
+        selector: 'edge',
+        style: {
+          'curve-style': 'bezier',
+          'width': 2,
+          'line-color': '#263241',
+          'target-arrow-color': '#60A5FA',
+          'target-arrow-shape': 'triangle',
+          'arrow-scale': 1.2,
+          'font-size': 9,
+          'label': 'data(label)',
+          'color': '#91A0B3',
+          'text-background-color': '#0E131A',
+          'text-background-opacity': 0.85,
+          'text-background-padding': 3,
+          'text-rotation': 'autorotate',
+          'font-family': 'JetBrains Mono, monospace',
+          'transition-property': 'line-color, width, opacity',
+          'transition-duration': '0.2s'
+        }
+      },
+      {
+        selector: 'edge.active-step-edge',
+        style: {
+          'width': 4.5,
+          'line-color': '#18B6B0',
+          'target-arrow-color': '#18B6B0',
+          'color': '#18B6B0',
+          'opacity': 1
+        }
+      },
+      {
+        selector: 'edge.dimmed',
+        style: {
+          'opacity': 0.15
+        }
+      }
+    ],
+    wheelSensitivity: 0.3,
+    minZoom: 0.1,
+    maxZoom: 4
+  });
+
+  // Render Step Breadcrumb Bar
+  var breadcrumbEl = document.getElementById('step-breadcrumb-bar');
+  var bHtml = '';
+  edgesData.forEach(function(edge, idx) {
+    bHtml += '<button type="button" class="step-pill btn btn-secondary btn-sm" id="step-pill-' + idx + '" data-step="' + idx + '" style="font-size:0.75rem; white-space:nowrap; padding:4px 10px; transition:all 0.15s ease;">' +
+             '<span>Step ' + (idx + 1) + ': ' + edge.label + '</span>' +
+             '</button>';
+    if (idx < edgesData.length - 1) {
+      bHtml += '<span style="color:var(--text-muted); font-size:0.75rem;">➔</span>';
+    }
+  });
+  breadcrumbEl.innerHTML = bHtml;
+
+  // Add click handler to step pills
+  document.querySelectorAll('.step-pill').forEach(function(pill) {
+    pill.addEventListener('click', function() {
+      var stepIdx = parseInt(pill.getAttribute('data-step'), 10);
+      goToStep(stepIdx);
+      if (isPlaying) togglePlay();
+    });
+  });
+
+  // Go to step function
+  function goToStep(idx) {
+    if (idx < 0 || idx >= edgesData.length) return;
+    currentStep = idx;
+
+    // Update UI counters
+    document.getElementById('current-step-num').textContent = currentStep + 1;
+
+    // Update breadcrumb pills
+    document.querySelectorAll('.step-pill').forEach(function(pill, pIdx) {
+      if (pIdx === currentStep) {
+        pill.classList.remove('btn-secondary');
+        pill.classList.add('btn-primary');
+        pill.style.boxShadow = '0 0 10px var(--accent-primary-glow)';
+      } else {
+        pill.classList.remove('btn-primary');
+        pill.classList.add('btn-secondary');
+        pill.style.boxShadow = 'none';
+      }
+    });
+
+    var activeEdge = edgesData[currentStep];
+
+    // Highlight Graph Elements
+    cy.elements().addClass('dimmed').removeClass('active-step-edge active-step-node');
+
+    var cyEdge = cy.getElementById(activeEdge.id);
+    if (cyEdge.length > 0) {
+      cyEdge.removeClass('dimmed').addClass('active-step-edge');
+      var sourceNode = cy.getElementById(activeEdge.source);
+      var targetNode = cy.getElementById(activeEdge.target);
+      sourceNode.removeClass('dimmed').addClass('active-step-node');
+      targetNode.removeClass('dimmed').addClass('active-step-node');
+
+      // Center view on active step smoothly
+      cy.animate({
+        center: { eles: cyEdge },
+        duration: 350
+      });
+    }
+
+    // Update Explanation Panel
+    document.getElementById('panel-hop-badge').textContent = 'Hop ' + (currentStep + 1) + ' of ' + edgesData.length;
+    document.getElementById('panel-step-title').textContent = activeEdge.label + ' Traversal';
+    document.getElementById('panel-edge-label').textContent = activeEdge.edge_type || activeEdge.label;
+    document.getElementById('panel-edge-state').textContent = 'State: ' + (activeEdge.relationship_state || 'Observed Active') + ' | ' + (activeEdge.classification || 'Direct Edge');
+    document.getElementById('panel-edge-note').textContent = activeEdge.note || 'Adversary uses this relationship to pivot towards target privileged context.';
+    document.getElementById('panel-node-source').textContent = activeEdge.source;
+    document.getElementById('panel-node-target').textContent = activeEdge.target;
+
+    var remTip = 'Revoke or restrict effective permission "' + (activeEdge.edge_type || activeEdge.label) + '" between principals to eliminate this attack route.';
+    if ((activeEdge.edge_type || '').indexOf('Admin') !== -1) {
+      remTip = 'Remove administrative delegation or local admin rights on target host. Enforce Least Privilege Tiering.';
+    } else if ((activeEdge.edge_type || '').indexOf('RDP') !== -1) {
+      remTip = 'Remove user/group from Remote Desktop Users and restrict inbound RDP (Port 3389) via Windows Firewall / Network ACLs.';
+    } else if ((activeEdge.edge_type || '').indexOf('MemberOf') !== -1) {
+      remTip = 'Remove account from privileged group membership. Consider Protected Users security group placement.';
+    }
+    document.getElementById('panel-remediation-tip').textContent = remTip;
+  }
+
+  // Play / Pause Toggle
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    var btn = document.getElementById('btn-player-play');
+    if (isPlaying) {
+      btn.textContent = '❚❚ Pause';
+      btn.classList.remove('btn-primary');
+      btn.classList.add('btn-secondary');
+      runPlayback();
+    } else {
+      btn.textContent = '▶ Play';
+      btn.classList.remove('btn-secondary');
+      btn.classList.add('btn-primary');
+      if (playTimer) clearInterval(playTimer);
+    }
+  }
+
+  function runPlayback() {
+    var speed = parseInt(document.getElementById('player-speed').value, 10) || 2000;
+    if (playTimer) clearInterval(playTimer);
+    playTimer = setInterval(function() {
+      if (currentStep < edgesData.length - 1) {
+        goToStep(currentStep + 1);
+      } else {
+        // Reached end
+        togglePlay();
+      }
+    }, speed);
+  }
+
+  // Control button listeners
+  document.getElementById('btn-player-play').addEventListener('click', togglePlay);
+  document.getElementById('btn-player-next').addEventListener('click', function() {
+    if (currentStep < edgesData.length - 1) {
+      goToStep(currentStep + 1);
+    }
+  });
+  document.getElementById('btn-player-prev').addEventListener('click', function() {
+    if (currentStep > 0) {
+      goToStep(currentStep - 1);
+    }
+  });
+  document.getElementById('btn-player-reset').addEventListener('click', function() {
+    goToStep(0);
+    if (isPlaying) togglePlay();
+  });
+  document.getElementById('player-speed').addEventListener('change', function() {
+    if (isPlaying) {
+      runPlayback();
+    }
+  });
+
+  // Cytoscape Canvas Controls
+  document.getElementById('btn-zoom-in').onclick = function() { cy.zoom(cy.zoom() * 1.25); };
+  document.getElementById('btn-zoom-out').onclick = function() { cy.zoom(cy.zoom() * 0.8); };
+  document.getElementById('btn-fit').onclick = function() { cy.fit(null, 40); };
+
+  // Export PNG
+  document.getElementById('btn-export-png').onclick = function() {
+    var a = document.createElement('a');
+    a.href = cy.png({ full: true, scale: 2, bg: '#080B0F' });
+    a.download = 'cybersight-path-' + raw.path_id + '.png';
+    a.click();
+    CyberSight.toast('Exported attack path diagram as PNG', 'success');
+  };
+
+  // Node & edge tap handling
+  cy.on('tap', 'edge', function(e) {
+    var d = e.target.data();
+    if (typeof d.stepIndex === 'number') {
+      goToStep(d.stepIndex);
+      if (isPlaying) togglePlay();
+    }
+  });
+
+  // Initialize at step 0
+  if (edgesData.length > 0) {
+    goToStep(0);
+  }
+})();
+</script>
+{% endblock %}

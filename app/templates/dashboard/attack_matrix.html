@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}MITRE ATT&amp;CK Matrix — CyberSight Security Console{% endblock %}
+{% block page_title %}MITRE ATT&amp;CK Enterprise Matrix{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">MITRE ATT&amp;CK Matrix</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3.detection_engineering') }}" class="btn btn-primary btn-sm">
+  <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03z" clip-rule="evenodd"/></svg>
+  Detection Engineering
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 20px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <div>
+      <h2 class="card-title">Enterprise Techniques &amp; Active Directory Mappings</h2>
+      <p class="card-desc">Mapping authoritative graph relationships to MITRE ATT&amp;CK tactics and adversary techniques</p>
+    </div>
+    <div style="display:flex; gap:12px; align-items:center;">
+      {% if dataset_available and matrix.total_techniques > 0 %}
+      <span class="badge badge-success">{{ matrix.mapped_count }} Mapped Techniques</span>
+      <span class="badge badge-outline">{{ matrix.total_techniques }} Total Techniques</span>
+      {% else %}
+      <span class="badge badge-outline">ATT&amp;CK Dataset Inactive</span>
+      <span class="badge badge-outline">{{ mappings|length }} Active Graph Mappings</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if dataset_available and matrix.columns and matrix.total_techniques > 0 %}
+<!-- ATT&CK Matrix View -->
+<div class="card" style="padding: 16px; overflow-x: auto; margin-bottom: 24px;">
+  <div style="display: flex; gap: 12px; min-width: 1200px;">
+    {% for col in matrix.columns %}
+    <div style="flex: 1; min-width: 150px; background: var(--bg-surface-primary); border: 1px solid var(--border-default); border-radius: var(--radius-md); display: flex; flex-direction: column; overflow: hidden;">
+      <!-- Tactic Header -->
+      <div style="background: var(--bg-sidebar); color: var(--text-primary); padding: 10px 12px; font-family: var(--font-heading); font-size: 0.8rem; font-weight: 700; text-align: center; border-bottom: 1px solid var(--border-default);">
+        {{ col.name }}
+        <div class="mono" style="font-size: 0.68rem; color: var(--accent-primary); margin-top: 2px;">{{ col.short_name }}</div>
+      </div>
+      <!-- Techniques Column -->
+      <div style="padding: 8px; display: flex; flex-direction: column; gap: 8px; max-height: 580px; overflow-y: auto;">
+        {% for tech in col.techniques %}
+        <div style="padding: 8px 10px; border-radius: var(--radius-xs); font-size: 0.78rem; border: 1px solid {{ 'var(--accent-primary)' if tech.is_mapped else 'var(--border-default)' }}; background: {{ 'rgba(24, 182, 176, 0.12)' if tech.is_mapped else 'var(--bg-surface-secondary)' }}; transition: all 0.15s ease;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+            <a href="{{ url_for('dashboard.technique_detail', technique_id=tech.attack_id) }}" class="mono" style="font-weight:700; color:{{ 'var(--accent-primary)' if tech.is_mapped else 'var(--text-primary)' }}; text-decoration:none;">
+              {{ tech.attack_id }}
+            </a>
+            {% if tech.is_mapped %}
+            <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--accent-primary); box-shadow:0 0 6px var(--accent-primary-glow);" title="Mapped to graph edges"></span>
+            {% endif %}
+          </div>
+          <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; line-height: 1.25;">
+            {{ tech.name }}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+<!-- Clean Empty State Card -->
+<div class="card empty-state" style="padding: 40px 24px; text-align: center; margin-bottom: 24px; border: 1px dashed var(--border-default); background: var(--bg-surface-primary);">
+  <div style="width: 48px; height: 48px; border-radius: 50%; background: var(--bg-surface-secondary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px; color: var(--text-muted); border: 1px solid var(--border-default);">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+      <line x1="3" y1="9" x2="21" y2="9"></line>
+      <line x1="9" y1="21" x2="9" y2="9"></line>
+    </svg>
+  </div>
+  <h3 style="font-family: var(--font-heading); font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin: 0 0 8px 0;">
+    MITRE ATT&amp;CK Dataset Not Available
+  </h3>
+  <p style="font-size: 0.88rem; color: var(--text-secondary); max-width: 540px; margin: 0 auto 16px auto; line-height: 1.5;">
+    The authoritative MITRE ATT&amp;CK Enterprise STIX/JSON dataset is not currently loaded in the local data repository. Import or configure the ATT&amp;CK dataset to display enterprise tactics, interactive matrix columns and Active Directory relationship mappings.
+  </p>
+  <div style="display: inline-flex; gap: 8px; align-items: center;">
+    <span class="badge badge-outline" style="font-size: 0.75rem;">
+      Path Mappings Catalog Active ({{ mappings|length }} Mappings Available Below)
+    </span>
+  </div>
+</div>
+{% endif %}
+
+<!-- Static Mappings Table -->
+<div class="card card-table" style="margin-top: 20px;">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Graph Relationship to ATT&amp;CK Mapping Catalog</h2>
+      <p class="card-desc">Authoritative mapping between observed Active Directory graph edges and ATT&amp;CK techniques</p>
+    </div>
+    <span class="badge badge-outline">{{ mappings|length }} Mappings</span>
+  </div>
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Technique ID</th>
+          <th>Technique Name</th>
+          <th>Applicable Graph Relationships</th>
+          <th>Confidence</th>
+          <th>Classification</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in mappings %}
+        <tr>
+          <td><span class="badge badge-outline badge-mono">{{ m.technique_id }}</span></td>
+          <td><strong>{{ m.technique_name }}</strong></td>
+          <td>
+            {% for r in m.applicable_relationships %}
+              <span class="badge badge-outline badge-mono" style="font-size: 0.72rem; margin: 1px;">{{ r }}</span>
+            {% endfor %}
+          </td>
+          <td>
+            <span class="badge badge-{{ 'success' if m.confidence == 'HIGH' else ('medium' if m.confidence == 'MEDIUM' else 'low') }}">
+              {{ m.confidence }}
+            </span>
+          </td>
+          <td><span style="font-size: 0.8rem; color: var(--text-secondary);">{{ m.classification }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

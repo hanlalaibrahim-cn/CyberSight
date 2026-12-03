@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ technique.attack_id }} — {{ technique.name }} — CyberSight Security Console{% endblock %}
+{% block breadcrumb %}{{ technique.attack_id }}{% endblock %}
+{% block page_title %}{{ technique.attack_id }}: {{ technique.name }}{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 20px;">
+  <div class="card-header">
+    <div>
+      <span class="badge badge-outline badge-mono">{{ technique.attack_id }}</span>
+      <h2 class="card-title" style="margin-top: 4px;">{{ technique.name }}</h2>
+    </div>
+    <a href="{{ url_for('dashboard.attack_matrix') }}" class="btn btn-secondary btn-sm">Back to Matrix</a>
+  </div>
+  <div style="font-size: 0.9rem; line-height: 1.6; color: var(--text-primary); margin-bottom: 16px;">
+    {{ technique.description or 'No description available for this technique.' }}
+  </div>
+
+  <div class="grid-3">
+    <div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:10px 14px; border-radius:var(--radius-sm);">
+      <div class="form-label">Tactics</div>
+      <div style="font-weight:600; font-size:0.88rem;">{{ technique.tactics|join(', ')|title if technique.tactics else 'Enterprise' }}</div>
+    </div>
+    <div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:10px 14px; border-radius:var(--radius-sm);">
+      <div class="form-label">Sub-Technique Status</div>
+      <div class="mono" style="font-size:0.85rem;">{{ 'Sub-technique of ' + technique.parent_id if technique.is_subtechnique else 'Parent Technique' }}</div>
+    </div>
+    <div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); padding:10px 14px; border-radius:var(--radius-sm);">
+      <div class="form-label">Related Graph Mappings</div>
+      <div class="mono" style="font-weight:700;">{{ related_mappings|length }} Active</div>
+    </div>
+  </div>
+</div>
+
+<!-- Mappings for this technique -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Graph Relationship Mappings for {{ technique.attack_id }}</h2>
+  </div>
+  {% if related_mappings %}
+  <div style="display:flex; flex-direction:column; gap:12px;">
+    {% for m in related_mappings %}
+    <div style="background:var(--bg-surface-secondary); border:1px solid var(--border-default); border-radius:var(--radius-sm); padding:14px 18px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+        <strong style="font-size:0.95rem;">{{ m.technique_name }}</strong>
+        <span class="badge badge-{{ 'success' if m.confidence == 'HIGH' else ('medium' if m.confidence == 'MEDIUM' else 'low') }}">
+          {{ m.confidence }} CONFIDENCE
+        </span>
+      </div>
+      <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:8px;">
+        {{ m.rationale }}
+      </p>
+      <div>
+        <label class="form-label">Applicable Relationships</label>
+        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:2px;">
+          {% for rel in m.applicable_relationships %}
+            <span class="badge badge-outline badge-mono">{{ rel }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div style="color:var(--text-secondary); padding:16px 0;">
+    No explicit graph edge mappings configured for this specific technique in the current knowledge base.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

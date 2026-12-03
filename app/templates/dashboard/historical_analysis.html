@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Historical Analysis — CyberSight Security Console{% endblock %}
+{% block page_title %}Historical Drift &amp; Assessment Timeline{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Historical Analysis</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3.reports') }}" class="btn btn-secondary btn-sm">
+  Reports Archive
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="content-container">
+
+  {% if message %}
+  <div class="alert alert-success" style="margin-bottom: 20px;">{{ message }}</div>
+  {% endif %}
+  {% if error %}
+  <div class="alert alert-error" style="margin-bottom: 20px;">{{ error }}</div>
+  {% endif %}
+
+  <!-- Capture Snapshot Banner -->
+  <div class="card" style="padding: 20px 24px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+    <div>
+      <h2 class="card-title" style="margin: 0 0 4px 0;">Point-in-Time Posture Snapshots</h2>
+      <p class="card-desc" style="margin: 0;">
+        Persist authoritative AD inventory, privileged memberships, ACL edges, candidate paths, and risk metrics to track real environment drift over time.
+      </p>
+    </div>
+    {% if not current_user.is_readonly %}
+    <form method="post" action="{{ url_for('stage3.historical_analysis') }}" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="capture">
+      <input type="text" name="snapshot_name" class="form-input" placeholder="Snapshot label (e.g. Pre-Hardening Baseline)" style="min-width: 260px;">
+      <button type="submit" class="btn btn-primary" style="padding: 9px 18px; font-weight: 600;">
+        Capture Snapshot Now
+      </button>
+    </form>
+    {% else %}
+    <span class="badge badge-outline">Read-Only Mode (Snapshot Capture Restricted)</span>
+    {% endif %}
+  </div>
+
+  <!-- Snapshot Comparison Header -->
+  <div class="card" style="padding: 24px; margin-bottom: 24px;">
+    <h2 class="card-title" style="margin: 0 0 6px 0;">Compare Active Directory Snapshots</h2>
+    <p class="card-desc" style="margin: 0 0 20px 0;">
+      Analyze verified configuration drift across persisted point-in-time snapshots. Synthesized baselines are disabled by evidence policy.
+    </p>
+
+    {% if snapshots|length < 2 %}
+    <div style="background: var(--bg-surface-secondary); border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: 16px 20px; color: var(--text-secondary);">
+      <strong>Insufficient Historical Snapshots ({{ snapshots|length }} saved):</strong>
+      Capture at least <strong>two</strong> point-in-time snapshots using the button above to compute configuration, attack-path, and risk drift deltas.
+    </div>
+    {% else %}
+    <form method="post" action="{{ url_for('stage3.historical_analysis') }}" style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="compare">
+      <div style="flex: 1; min-width: 260px;">
+        <label class="form-label" style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Baseline Snapshot (T1)</label>
+        <select name="snap_a" class="form-select" style="width: 100%;">
+          {% for s in snapshots %}
+          <option value="{{ s.id }}">{{ s.name }} ({{ s.id }}) - {{ s.timestamp[:19]|replace('T', ' ') }} UTC</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div style="flex: 1; min-width: 260px;">
+        <label class="form-label" style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Evaluation Snapshot (T2)</label>
+        <select name="snap_b" class="form-select" style="width: 100%;">
+          {% for s in snapshots %}
+          <option value="{{ s.id }}" {% if loop.last %}selected{% endif %}>{{ s.name }} ({{ s.id }}) - {{ s.timestamp[:19]|replace('T', ' ') }} UTC</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="padding: 10px 22px; font-weight: 600;">
+        Compare Snapshots
+      </button>
+    </form>
+    {% endif %}
+  </div>
+
+  <!-- Delta Results if submitted -->
+  {% if comparison %}
+    {% if comparison.status != 'compared' %}
+    <div class="alert alert-error" style="margin-bottom: 24px;">
+      {{ comparison.error or 'Unable to compare the selected snapshots.' }}
+    </div>
+    {% else %}
+    <div class="card" style="padding: 24px; margin-bottom: 24px; border-left: 4px solid var(--accent-primary);">
+      <h3 class="card-title" style="margin: 0 0 16px 0;">Delta Analysis: {{ comparison.snapshot_a.name }} vs {{ comparison.snapshot_b.name }}</h3>
+      <div class="grid-3">
+        <div class="card" style="margin: 0; background: var(--bg-surface-secondary);">
+          <div class="stat-label">Identity &amp; ACL Drift</div>
+          <div style="font-size: 1.8rem; font-weight: 700; color: var(--severity-low); margin: 4px 0;">
+            {{ comparison.identity_delta.total_changes }} Change(s)
+          </div>
+          <div style="font-size: 0.82rem; color: var(--text-secondary);">{{ comparison.identity_delta.summary }}</div>
+        </div>
+        <div class="card" style="margin: 0; background: var(--bg-surface-secondary);">
+          <div class="stat-label">Attack Path Delta</div>
+          <div style="font-size: 1.8rem; font-weight: 700; color: var(--accent-primary); margin: 4px 0;">
+            {{ '%+d'|format(comparison.path_delta.net_path_change) }} Net Change
+          </div>
+          <div style="font-size: 0.82rem; color: var(--text-secondary);">{{ comparison.path_delta.summary }}</div>
+        </div>
+        <div class="card" style="margin: 0; background: var(--bg-surface-secondary);">
+          <div class="stat-label">Risk Trend</div>
+          <div style="font-size: 1.45rem; font-weight: 700; color: var(--severity-medium); margin: 6px 0;">{{ comparison.risk_delta.trend }}</div>
+          <div style="font-size: 0.82rem; color: var(--text-secondary);">
+            Avg Risk: {{ comparison.risk_delta.risk_score_a }} ➔ {{ comparison.risk_delta.risk_score_b }}
+            ({{ '%+.2f'|format(comparison.risk_delta.avg_risk_delta) }})
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  {% endif %}
+
+  <!-- Assessment Timeline -->
+  <div class="card" style="padding: 24px;">
+    <h3 class="card-title" style="margin: 0 0 20px 0;">Assessment &amp; Ingestion Timeline</h3>
+    {% if timeline %}
+    <div style="position: relative; padding-left: 28px; border-left: 2px solid var(--border-default); display: flex; flex-direction: column; gap: 24px;">
+      {% for evt in timeline %}
+      <div style="position: relative;">
+        <div style="position: absolute; left: -35px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent-primary); box-shadow: 0 0 8px var(--accent-primary-glow);"></div>
+        <div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="badge badge-outline" style="font-size: 0.75rem; color: var(--accent-primary);">{{ evt.badge }}</span>
+            <span class="mono" style="font-size: 0.8rem; color: var(--text-muted);">{{ evt.date }}</span>
+          </div>
+          <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-top: 4px;">{{ evt.event }}</div>
+          <div style="font-size: 0.88rem; color: var(--text-secondary); margin-top: 2px;">{{ evt.scope }}</div>
+          <div style="font-size: 0.82rem; color: var(--severity-low); font-weight: 600; margin-top: 4px;">&check; {{ evt.impact }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p style="color: var(--text-secondary); margin: 0;">No timestamped dataset or snapshot events recorded yet.</p>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

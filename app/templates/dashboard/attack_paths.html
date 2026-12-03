@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% block title %}Attack Path Candidates — CyberSight Security Console{% endblock %}
+{% block breadcrumb %}Attack Path Candidates{% endblock %}
+{% block page_title %}Attack Path Candidates{% endblock %}
+
+{% block extra_head %}
+<script src="{{ url_for('static', filename='js/cytoscape.min.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-warning" role="status">
+  <svg class="alert-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+  <strong>Potential paths only.</strong>
+  {{ summary.candidate_paths }} shortest candidate paths built from observed edges.
+  <strong>None is verified exploitation.</strong>
+  Status: observed configuration is not proof of exploitability.
+</div>
+
+<!-- Summary bar -->
+<div class="summary-bar">
+  <div class="summary-item">
+    <span class="summary-num">{{ summary.candidate_paths }}</span>
+    <span class="summary-label">Candidate Paths</span>
+  </div>
+  <div class="summary-item">
+    <span class="summary-num">{{ summary.max_hops }}</span>
+    <span class="summary-label">Max Hops</span>
+  </div>
+  <div class="summary-item">
+    <span class="summary-num">{{ summary.starts_skipped_already_privileged | length }}</span>
+    <span class="summary-label">Already Privileged (skipped)</span>
+  </div>
+</div>
+
+<!-- Path cards -->
+{% if paths %}
+<div class="paths-list">
+  {% for path in paths %}
+  <div class="path-card" id="path-{{ path.path_id }}">
+    <!-- Path header -->
+    <div class="path-card-header">
+      <div class="path-card-meta">
+        <span class="path-id-badge">{{ path.path_id }}</span>
+        <span class="path-hops-badge">{{ path.hops }} hop{{ 's' if path.hops != 1 else '' }}</span>
+        <span class="path-status-badge">Potential — Unverified</span>
+      </div>
+      <div class="path-card-actions">
+        <a href="{{ url_for('dashboard.attack_path_graph', path_id=path.path_id) }}"
+           class="btn btn-sm btn-outline">
+          <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>
+          VIEW GRAPH
+        </a>
+      </div>
+    </div>
+
+    <!-- Path route summary -->
+    <div class="path-route">
+      <span class="path-node path-start">{{ path.start_principal.label }}</span>
+      {% for node_label in path.intermediate_nodes %}
+      <span class="path-arrow">→</span>
+      <span class="path-node path-intermediate">{{ node_label }}</span>
+      {% endfor %}
+      <span class="path-arrow">→</span>
+      <span class="path-node path-target">{{ path.target_asset.label }}</span>
+      <span class="path-target-kind">({{ path.target_asset.kind }})</span>
+    </div>
+
+    <!-- Path steps table -->
+    <div class="path-steps-section">
+      <table class="steps-table">
+        <thead>
+          <tr>
+            <th>From</th>
+            <th>Relationship</th>
+            <th>To</th>
+            <th>Classification</th>
+            <th>Capability</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for step in path.steps %}
+          <tr>
+            <td>
+              <span class="node-label">{{ step.from.label }}</span>
+              <span class="node-type-tag">{{ step.from.type }}</span>
+            </td>
+            <td>
+              {% for rel in step.relationships %}
+              <code class="edge-type-code">{{ rel.edge_type }}</code>
+              {% endfor %}
+            </td>
+            <td>
+              <span class="node-label">{{ step.to.label }}</span>
+              <span class="node-type-tag">{{ step.to.type }}</span>
+            </td>
+            <td>
+              <span class="classification-badge {% if 'Potential' in step.classification %}badge-orange{% else %}badge-blue{% endif %}">
+                {{ step.classification | truncate(40) }}
+              </span>
+            </td>
+            <td class="text-muted small">{{ step.note | truncate(80) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ATT&CK techniques -->
+    {% if path.attack_techniques %}
+    <div class="path-techniques">
+      <h4 class="techniques-heading">Potential ATT&amp;CK Techniques</h4>
+      <div class="techniques-list">
+        {% for tech in path.attack_techniques %}
+        <div class="technique-chip {% if tech.confidence == 'MEDIUM' %}chip-medium{% else %}chip-low{% endif %}">
+          <a href="{{ url_for('dashboard.technique_detail', technique_id=tech.technique_id) }}"
+             class="technique-chip-link">
+            <span class="technique-id">{{ tech.technique_id }}</span>
+            <span class="technique-name">{{ tech.technique_name }}</span>
+          </a>
+          <span class="confidence-badge">{{ tech.confidence }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Mini graph preview -->
+    <div class="path-graph-preview" id="preview-{{ path.path_id }}">
+      <div class="path-graph-canvas" id="cy-preview-{{ path.path_id }}"
+           data-path-id="{{ path.path_id }}"
+           data-nodes='{{ path.steps | tojson }}'></div>
+    </div>
+
+    <!-- Unverified assumptions -->
+    <details class="path-details-section">
+      <summary>Prerequisites &amp; Limitations</summary>
+      <div class="path-details-inner">
+        <p><strong>Prerequisites:</strong></p>
+        <ul>{% for p in path.prerequisites %}<li>{{ p }}</li>{% endfor %}</ul>
+        <p><strong>Unverified assumptions:</strong></p>
+        <ul>{% for u in path.unverified_assumptions %}<li>{{ u }}</li>{% endfor %}</ul>
+        <p class="text-muted small"><strong>Evidence edge IDs:</strong>
+          <code>{{ path.supporting_evidence_edge_ids | join(', ') }}</code></p>
+      </div>
+    </details>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty-state">
+  <p>No attack-path candidates found under the current traversal criteria.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Render mini preview graphs for each path using Cytoscape.js
+(function() {
+  var NODE_COLORS = {
+    user: '#3b82f6', computer: '#f59e0b', group: '#22c55e',
+    cert_template: '#ef4444', enterprise_ca: '#8b5cf6',
+    ou: '#ec4899', gpo: '#eab308', domain: '#6366f1'
+  };
+  var GRAY = '#9ca3af';
+
+  document.querySelectorAll('.path-graph-canvas').forEach(function(el) {
+    var pathId = el.dataset.pathId;
+    var stepsRaw = JSON.parse(el.dataset.nodes || '[]');
+    var nodesMap = {};
+    var edges = [];
+
+    stepsRaw.forEach(function(step, idx) {
+      ['from', 'to'].forEach(function(k) {
+        var n = step[k];
+        if (!nodesMap[n.id]) {
+          nodesMap[n.id] = {
+            group: 'nodes',
+            data: {
+              id: n.id, label: n.label, type: n.type,
+              isSource: idx === 0 && k === 'from',
+              isTarget: idx === stepsRaw.length - 1 && k === 'to'
+            }
+          };
+        }
+      });
+      if (step.relationships && step.relationships.length > 0) {
+        edges.push({
+          group: 'edges',
+          data: {
+            id: step.relationships[0].edge_id,
+            source: step.from.id,
+            target: step.to.id,
+            label: step.relationships[0].edge_type
+          }
+        });
+      }
+    });
+
+    var elements = Object.values(nodesMap).concat(edges);
+    if (elements.length === 0) return;
+
+    var cy = cytoscape({
+      container: el,
+      elements: elements,
+      layout: { name: 'breadthfirst', directed: true, padding: 12, spacingFactor: 1.2 },
+      style: [
+        {
+          selector: 'node',
+          style: {
+            'background-color': function(e) {
+              return NODE_COLORS[e.data('type')] || GRAY;
+            },
+            'label': 'data(label)',
+            'font-size': 10,
+            'text-valign': 'center',
+            'text-halign': 'center',
+            'color': '#F2EEE8',
+            'width': 'label',
+            'height': 28,
+            'padding': '8px',
+            'shape': 'round-rectangle',
+            'border-width': function(e) { return e.data('isSource') || e.data('isTarget') ? 3 : 1; },
+            'border-color': function(e) {
+              if (e.data('isSource')) return '#f97316';
+              if (e.data('isTarget')) return '#22d3ee';
+              return '#1f2937';
+            }
+          }
+        },
+        {
+          selector: 'edge',
+          style: {
+            'curve-style': 'bezier',
+            'width': 1.5,
+            'line-color': '#334155',
+            'target-arrow-color': '#334155',
+            'target-arrow-shape': 'triangle',
+            'font-size': 8,
+            'label': 'data(label)',
+            'color': '#94a3b8',
+            'text-background-color': '#0f172a',
+            'text-background-opacity': 0.7,
+            'text-background-padding': 2
+          }
+        }
+      ],
+      userZoomingEnabled: false,
+      userPanningEnabled: false,
+      autoungrabify: true
+    });
+  });
+})();
+</script>
+{% endblock %}

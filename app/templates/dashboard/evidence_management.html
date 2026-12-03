@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Evidence Management — CyberSight Security Console{% endblock %}
+{% block page_title %}Evidence Lineage &amp; Provenance Management{% endblock %}
+
+{% block breadcrumb %}
+<span class="breadcrumb-current">Evidence Management</span>
+{% endblock %}
+
+{% block top_actions %}
+<a href="{{ url_for('stage3_api.api_evidence_export') }}" class="btn btn-secondary btn-sm" target="_blank">
+  Export Evidence Bundle
+</a>
+<a href="{{ url_for('stage3.validation') }}" class="btn btn-secondary btn-sm">
+  Lab Validation
+</a>
+<a href="{{ url_for('stage3.investigation_center') }}" class="btn btn-primary btn-sm">
+  Investigation Center
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Lineage Workflow Visual -->
+<div class="card" style="margin-bottom: 20px;">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Evidence Chain of Custody &amp; Lineage</h2>
+      <p class="card-desc">End-to-end traceability connecting raw normalized observations to validation outcomes</p>
+    </div>
+    <span class="badge badge-outline">Traceability Policy</span>
+  </div>
+
+  <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; background:var(--bg-surface-secondary); border:1px solid var(--border-default); border-radius:var(--radius-md); padding:16px 20px;">
+    <div style="text-align:center;">
+      <div class="badge badge-outline" style="margin-bottom:4px;">STAGE 1</div>
+      <div style="font-weight:700; font-size:0.95rem; color:var(--text-primary);">Source Dataset</div>
+      <div style="font-size:0.75rem; color:var(--text-muted);">raw/ &amp; normalized/</div>
+    </div>
+    <div style="font-weight:700; color:var(--accent-primary); font-size:1.2rem;">➔</div>
+    <div style="text-align:center;">
+      <div class="badge badge-outline" style="margin-bottom:4px;">STAGE 2</div>
+      <div style="font-weight:700; font-size:0.95rem; color:var(--text-primary);">Security Finding</div>
+      <div style="font-size:0.75rem; color:var(--text-muted);">Weakness / Exposure</div>
+    </div>
+    <div style="font-weight:700; color:var(--accent-primary); font-size:1.2rem;">➔</div>
+    <div style="text-align:center;">
+      <div class="badge badge-outline" style="margin-bottom:4px;">STAGE 3</div>
+      <div style="font-weight:700; font-size:0.95rem; color:var(--text-primary);">Graph Entity / Edge</div>
+      <div style="font-size:0.75rem; color:var(--text-muted);">Node SID &amp; Edge ID</div>
+    </div>
+    <div style="font-weight:700; color:var(--accent-primary); font-size:1.2rem;">➔</div>
+    <div style="text-align:center;">
+      <div class="badge badge-outline" style="margin-bottom:4px;">STAGE 4</div>
+      <div style="font-weight:700; font-size:0.95rem; color:var(--text-primary);">Attack Path Step</div>
+      <div style="font-size:0.75rem; color:var(--text-muted);">Transition hop</div>
+    </div>
+    <div style="font-weight:700; color:var(--accent-primary); font-size:1.2rem;">➔</div>
+    <div style="text-align:center;">
+      <div class="badge badge-outline" style="margin-bottom:4px;">STAGE 5</div>
+      <div style="font-weight:700; font-size:0.95rem; color:var(--text-primary);">Risk Assessment</div>
+      <div style="font-size:0.75rem; color:var(--text-muted);">CyberSight risk formula</div>
+    </div>
+    <div style="font-weight:700; color:var(--accent-primary); font-size:1.2rem;">➔</div>
+    <div style="text-align:center;">
+      <div class="badge badge-success" style="margin-bottom:4px;">STAGE 6</div>
+      <div style="font-weight:700; font-size:0.95rem; color:var(--text-primary);">Validation Result</div>
+      <div style="font-size:0.75rem; color:var(--text-muted);">Lab test artifact</div>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="filter-bar" style="background:var(--bg-surface-primary); padding:14px 18px; border-radius:var(--radius-md); border:1px solid var(--border-default); margin-bottom:20px;">
+  <form method="get" action="{{ url_for('stage3.evidence') }}" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; width:100%;">
+    <div class="form-group" style="min-width: 180px; margin-bottom: 0;">
+      <label class="form-label">Evidence Type</label>
+      <select name="type" class="form-select" onchange="this.form.submit()">
+        <option value="">All Types</option>
+        <option value="configuration_observation" {% if active_type == 'configuration_observation' %}selected{% endif %}>Configuration Observation</option>
+        <option value="graph_relationship" {% if active_type == 'graph_relationship' %}selected{% endif %}>Graph Relationship</option>
+        <option value="validation_result" {% if active_type == 'validation_result' %}selected{% endif %}>Validation Result</option>
+      </select>
+    </div>
+
+    <div class="form-group" style="min-width: 150px; margin-bottom: 0;">
+      <label class="form-label">Confidence</label>
+      <select name="confidence" class="form-select" onchange="this.form.submit()">
+        <option value="">All Confidences</option>
+        <option value="confirmed" {% if active_conf == 'confirmed' %}selected{% endif %}>Confirmed</option>
+        <option value="potential" {% if active_conf == 'potential' %}selected{% endif %}>Potential</option>
+        <option value="unverified" {% if active_conf == 'unverified' %}selected{% endif %}>Unverified</option>
+      </select>
+    </div>
+
+    {% if active_type or active_conf %}
+    <div style="margin-top: 18px;">
+      <a href="{{ url_for('stage3.evidence') }}" class="btn btn-secondary btn-sm">Clear Filters</a>
+    </div>
+    {% endif %}
+
+    <div style="margin-left:auto; margin-top:18px; font-size:0.85rem; color:var(--text-secondary);">
+      Showing <strong>{{ evidence_records|length }}</strong> of <strong>{{ total_records }}</strong> records
+      {% if integrity_summary %}
+      &bull; <span class="badge badge-{{ 'success' if integrity_summary.integrity_passed else 'critical' }}">
+        Disk SHA-256 Verified: {{ summary.verified_on_disk }}/{{ total_records }}
+      </span>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- Evidence Records Table -->
+<div class="card card-table">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Evidence Lineage &amp; Source Telemetry</h2>
+      <p class="card-desc">Traceable source observations connecting normalized directory dumps and Nmap telemetry to candidate paths</p>
+    </div>
+    <span class="badge badge-outline">{{ evidence_records|length }} of {{ total_records }} Records</span>
+  </div>
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Evidence ID</th>
+          <th>Source File</th>
+          <th>Record ID / Identifier</th>
+          <th>Affected Entity / Context</th>
+          <th>Evidence Type</th>
+          <th>Relationship State</th>
+          <th>Confidence</th>
+          <th>SHA-256 / Integrity</th>
+          <th>Linked Path ID</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in evidence_records[:150] %}
+        <tr>
+          <td style="white-space:nowrap;"><span class="badge badge-outline badge-mono">{{ e.evidence_id }}</span></td>
+          <td><span class="mono" style="font-size:0.75rem; color:var(--text-secondary); display:inline-block; max-width:190px; overflow-wrap:anywhere;">{{ e.source_file }}</span></td>
+          <td>
+            <span class="mono" style="font-size:0.73rem; color:var(--text-muted); display:inline-block; max-width:130px; overflow-wrap:anywhere;">
+              {{ e.source_record_id or 'N/A' }}
+            </span>
+          </td>
+          <td><strong style="color:var(--text-primary); display:inline-block; max-width:165px; overflow-wrap:anywhere;">{{ e.affected_entity }}</strong></td>
+          <td>
+            <span class="badge badge-outline">{{ e.evidence_type|replace('_', ' ')|capitalize }}</span>
+          </td>
+          <td>
+            <span class="badge badge-outline">{{ e.relationship_state }}</span>
+          </td>
+          <td>
+            <span class="badge badge-{{ 'success' if e.confidence == 'confirmed' else 'pending' }}">
+              {{ e.confidence|capitalize }}
+            </span>
+          </td>
+          <td style="white-space:nowrap;">
+            {% if e.exists_on_disk and e.sha256 %}
+              <span class="badge badge-success badge-mono" title="SHA-256: {{ e.sha256 }} ({{ e.byte_size }} bytes)">{{ e.sha256[:12] }}</span>
+            {% else %}
+              <span class="badge badge-critical">{{ e.integrity_status|replace('_', ' ')|capitalize }}</span>
+            {% endif %}
+          </td>
+          <td style="white-space:nowrap;">
+            {% if e.related_attack_path_ids %}
+              <span class="mono" style="font-size:0.75rem; color:var(--accent-primary);">{{ e.related_attack_path_ids[0] }}</span>
+            {% else %}
+              <span style="font-size:0.75rem; color:var(--text-muted);">None</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" style="text-align: center; color: var(--text-secondary); padding: 28px;">
+            No evidence records found for the selected filter.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

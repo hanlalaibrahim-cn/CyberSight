@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign In — CyberSight Security Console</title>
+  <meta name="description" content="CyberSight Active Directory Security Intelligence Platform — Sign In">
+  <meta name="robots" content="noindex, nofollow">
+  <!-- Fonts: Manrope, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/cybersight.css') }}">
+  <script>
+    (function() {
+      var theme = localStorage.getItem('cybersight_theme') || 'light';
+      if (theme === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+    })();
+  </script>
+</head>
+<body class="login-body">
+  <div class="login-container">
+    <!-- Left panel: enterprise branding and capability highlights -->
+    <div class="login-brand-panel" aria-hidden="true" style="position: relative; background: linear-gradient(145deg, #101826 0%, #17253B 100%); overflow: hidden;">
+      <!-- Subtle geometric circuit lines -->
+      <svg style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.15; pointer-events: none;" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="loginGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#60A5FA" stroke-width="0.75"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#loginGrid)" />
+      </svg>
+
+      <div class="login-brand-inner" style="position: relative; z-index: 2;">
+        <div class="login-logo" style="margin-bottom: 24px;">
+          <svg width="60" height="60" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16 3L5 8V16C5 23.5 9.7 30.3 16 32C22.3 30.3 27 23.5 27 16V8L16 3Z" fill="#131F30" stroke="#0D9488" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M9.5 16C11.5 13 13.8 11.5 16 11.5C18.2 11.5 20.5 13 22.5 16C20.5 19 18.2 20.5 16 20.5C13.8 20.5 11.5 19 9.5 16Z" stroke="#60A5FA" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="16" cy="16" r="3" fill="#0D9488"/>
+          </svg>
+        </div>
+        <h1 class="login-brand-name" style="font-size: 2rem; font-weight: 800; color: #FFFFFF; letter-spacing: -0.02em; margin-bottom: 6px;">CyberSight</h1>
+        <p class="login-brand-desc" style="color: #94A3B8; font-size: 1rem; margin-bottom: 24px;">Active Directory Security Intelligence Platform</p>
+        
+        <div class="login-feature-list" style="display: flex; flex-direction: column; gap: 14px; margin-top: 16px;">
+          <div class="login-feature" style="display: flex; align-items: center; gap: 10px; color: #E2E8F0; font-size: 0.9rem;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            Multi-Hop Attack Path Intelligence &amp; Graph Traversal
+          </div>
+          <div class="login-feature" style="display: flex; align-items: center; gap: 10px; color: #E2E8F0; font-size: 0.9rem;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            Evidence-Driven MITRE ATT&amp;CK Enterprise Matrix
+          </div>
+          <div class="login-feature" style="display: flex; align-items: center; gap: 10px; color: #E2E8F0; font-size: 0.9rem;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            Automated Detection Engineering (Sigma, SPL, KQL)
+          </div>
+          <div class="login-feature" style="display: flex; align-items: center; gap: 10px; color: #E2E8F0; font-size: 0.9rem;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            Remediation What-If Simulation &amp; ROI Ranking
+          </div>
+          <div class="login-feature" style="display: flex; align-items: center; gap: 10px; color: #E2E8F0; font-size: 0.9rem;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            Compliance Baselines (CIS, NIST CSF, ISO 27001)
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right panel: login form -->
+    <div class="login-form-panel">
+      <div class="login-form-inner">
+        <div class="login-form-header" style="margin-bottom: 28px;">
+          <h2 class="login-form-title" style="font-size: 1.4rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">Sign In to Console</h2>
+          <p class="login-form-subtitle" style="font-size: 0.88rem; color: var(--text-secondary); margin: 0;">Enter your security credentials to access the intelligence platform</p>
+        </div>
+
+        {% if error %}
+          <div class="alert alert-error" role="alert" style="margin-bottom: 20px;">
+            <svg class="alert-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+            {{ error }}
+          </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('auth.login') }}" class="login-form" novalidate autocomplete="off">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label for="username" class="form-label" style="font-weight: 600; margin-bottom: 6px;">Username</label>
+            <input
+              type="text"
+              id="username"
+              name="username"
+              class="form-input"
+              placeholder="e.g. admin or analyst"
+              autocomplete="username"
+              required
+              maxlength="64"
+              style="height: 42px;"
+            >
+          </div>
+
+          <div class="form-group" style="margin-bottom: 24px;">
+            <label for="password" class="form-label" style="font-weight: 600; margin-bottom: 6px;">Password</label>
+            <div class="input-with-toggle">
+              <input
+                type="password"
+                id="password"
+                name="password"
+                class="form-input"
+                placeholder="Enter password"
+                autocomplete="current-password"
+                required
+                maxlength="256"
+                style="height: 42px;"
+              >
+              <button
+                type="button"
+                class="pw-toggle"
+                data-target="password"
+                aria-label="Toggle password visibility"
+              >
+                <svg class="eye-icon eye-show" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>
+                <svg class="eye-icon eye-hide" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2.003 2.003 0 012.45 2.45l1.514 1.514a4 4 0 00-5.478-5.478z" clip-rule="evenodd"/><path d="M12.454 16.697L9.75 13.992a4 4 0 01-3.742-3.741L2.335 6.578A9.98 9.98 0 00.458 10c1.274 4.057 5.064 7 9.542 7 .847 0 1.669-.105 2.454-.303z"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%; height: 42px; font-weight: 600; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            Authenticate
+          </button>
+        </form>
+
+        <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-default); text-align: center;">
+          <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">
+            Authorized Security Personnel Only &bull; All activity logged and audited &bull; Session timeout enforced
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.querySelectorAll('.pw-toggle').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var input = document.getElementById(this.dataset.target);
+        if (input.type === 'password') {
+          input.type = 'text';
+          this.classList.add('active');
+        } else {
+          input.type = 'password';
+          this.classList.remove('active');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
