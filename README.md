@@ -1,13 +1,20 @@
+ <div align="center">
+
 # 🛡️ CyberSight V3
+
 ### Active Directory Security Assessment & Attack-Path Analysis
 
-<p align="center">A graph-based security assessment platform designed to explore Active Directory environments, analyze identity relationships, and identify potential attack paths.</p>
+A graph-based security assessment platform designed to explore Active Directory environments, analyze identity relationships, and identify potential attack paths.
+
+<br>
 
 ![Python](https://img.shields.io/badge/Python-3.11-blue?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Framework-Flask-black?logo=flask)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-informational)
 ![Development](https://img.shields.io/badge/Status-Under%20Development-orange)
-![License](https://img.shields.io/badge/License-AGPL--3.0-blue)
+![License](https://img.shields.io/badge/License-Apache--2.0-blue)
+
+</div>
 
 ---
 
