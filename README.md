@@ -1,17 +1,13 @@
 # 🛡️ CyberSight V3
-
 ### Active Directory Security Assessment & Attack-Path Analysis
 
-\<p align="center">
-&#x20; A graph-based security assessment platform designed to explore Active Directory environments, analyze identity relationships, and identify potential attack paths.
-\</p>
+<p align="center">A graph-based security assessment platform designed to explore Active Directory environments, analyze identity relationships, and identify potential attack paths.</p>
 
-\<p align="center">
-&#x20; \<img src="[https://img.shields.io/badge/Python-3.11-blue?logo=python&logoColor=white](https://img.shields.io/badge/Python-3.11-blue?logo=python\&logoColor=white)" />
-&#x20; \<img src="[https://img.shields.io/badge/Framework-Flask-black?logo=flask](https://img.shields.io/badge/Framework-Flask-black?logo=flask)" />
-&#x20; \<img src="[https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-informational](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-informational)" />
-&#x20; \<img src="[https://img.shields.io/badge/Project-Under%20Development-orange](https://img.shields.io/badge/Project-Under%20Development-orange)" />
-\</p>
+![Python](https://img.shields.io/badge/Python-3.11-blue?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Framework-Flask-black?logo=flask)
+![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-informational)
+![Development](https://img.shields.io/badge/Status-Under%20Development-orange)
+![License](https://img.shields.io/badge/License-AGPL--3.0-blue)
 
 ---
 
@@ -25,67 +21,27 @@ The project aims to make complex directory relationships easier to understand th
 
 ## ◈ Core Capabilities
 
-\<table>
-\<tr>
-\<td width="50%">
-
-### 🔍 Identity & Asset Analysis
-
-Explore users, groups, computers, and other directory objects.
-
-\</td>
-\<td width="50%">
-
-### 🕸️ Attack-Path Analysis
-
-Represent privilege relationships and potential paths through graph-based analysis.
-
-\</td>
-\</tr>
-\<tr>
-\<td width="50%">
-
-### 🔐 Permission Analysis
-
-Examine access-control relationships and directory permissions.
-
-\</td>
-\<td width="50%">
-
-### 📊 Risk Assessment
-
-Support the identification and prioritization of security-relevant relationships.
-
-\</td>
-\</tr>
-\<tr>
-\<td width="50%">
-
-### 🎯 MITRE ATT&CK Mapping
-
-Organize relevant security observations with ATT&CK methodology.
-
-\</td>
-\<td width="50%">
-
-### 📄 Security Reporting
-
-Support evidence review and structured assessment reporting.
-
-\</td> \</tr> \</table>
+| Capability | Description |
+|:---|:---|
+| 🔍 **Identity & Asset Analysis** | Explore users, groups, computers, and other directory objects. |
+| 🕸️ **Attack-Path Analysis** | Represent privilege relationships and potential paths through graph-based analysis. |
+| 🔐 **Permission Analysis** | Examine access-control relationships and directory permissions. |
+| 📊 **Risk Assessment** | Support identification and prioritization of security-relevant relationships. |
+| 🎯 **MITRE ATT&CK Mapping** | Organize relevant security observations using ATT&CK methodology. |
+| 📄 **Security Reporting** | Support evidence review and structured assessment reporting. |
 
 *Feature availability and implementation completeness vary. Refer to the source code and documentation for current functionality.*
 
 ## ◈ Technology Stack
 
-| Component      | Technology                       |
-| -------------- | -------------------------------- |
-| Language       | Python 3.11                      |
-| Backend        | Flask                            |
-| Frontend       | HTML, CSS, JavaScript            |
-| Analysis       | Graph-based processing           |
-| Authentication | Flask-Login, Argon2id            |
-| Data Storage   | JSON-based local account storage |
+| Component | Technology |
+|:---|:---|
+| Language | Python 3.11 |
+| Backend | Flask |
+| Frontend | HTML, CSS, JavaScript |
+| Analysis | Graph-based processing |
+| Authentication | Flask-Login, Argon2id |
+| Data Storage | JSON-based local account storage |
 
 ## ◈ Architecture
 
@@ -117,7 +73,7 @@ Support evidence review and structured assessment reporting.
                Security Insights
                        │
                        ▼
-                 Reporting
+                   Reporting
 ```
 
 *Conceptual architecture illustrating the intended analysis workflow.*
@@ -203,19 +159,19 @@ Run tests in a clean environment before relying on the application. No test-pass
 
 ## ◈ Documentation
 
-| Documentation                                          | Description              |
-| ------------------------------------------------------ | ------------------------ |
-| [Architecture](docs/ARCHITECTURE.md)                   | System architecture      |
-| [Installation](docs/INSTALLATION_GUIDE.md)             | Setup instructions       |
-| [User Guide](docs/USER_GUIDE.md)                       | Application usage        |
-| [Administration](docs/ADMINISTRATION_GUIDE.md)         | Administration guide     |
-| [API Reference](docs/API_DOCUMENTATION.md)             | API documentation        |
-| [Security](docs/SECURITY.md)                           | Security considerations  |
-| [Attack-Path Engine](docs/ATTACK_PATH_ENGINE.md)       | Attack-path analysis     |
-| [Data Ingestion](docs/DATA_INGESTION_GUIDE.md)         | Data processing workflow |
-| [MITRE Methodology](docs/MITRE_MAPPING_METHODOLOGY.md) | ATT&CK mapping           |
-| [Risk Methodology](docs/RISK_SCORING_METHODOLOGY.md)   | Risk scoring             |
-| [Changelog](docs/CHANGELOG.md)                         | Project updates          |
+| Documentation | Description |
+|:---|:---|
+| [Architecture](docs/ARCHITECTURE.md) | System architecture |
+| [Installation](docs/INSTALLATION_GUIDE.md) | Setup instructions |
+| [User Guide](docs/USER_GUIDE.md) | Application usage |
+| [Administration](docs/ADMINISTRATION_GUIDE.md) | Administration guide |
+| [API Reference](docs/API_DOCUMENTATION.md) | API documentation |
+| [Security](docs/SECURITY.md) | Security considerations |
+| [Attack-Path Engine](docs/ATTACK_PATH_ENGINE.md) | Attack-path analysis |
+| [Data Ingestion](docs/DATA_INGESTION_GUIDE.md) | Data processing workflow |
+| [MITRE Methodology](docs/MITRE_MAPPING_METHODOLOGY.md) | ATT&CK mapping |
+| [Risk Methodology](docs/RISK_SCORING_METHODOLOGY.md) | Risk scoring |
+| [Changelog](docs/CHANGELOG.md) | Project updates |
 
 ## ◈ Responsible Use
 
@@ -244,8 +200,22 @@ Contributions, technical feedback, and suggestions are welcome.
 
 ## ◈ License
 
-A root-level open-source license was not present when this README was reviewed. All rights remain reserved until a license is added.
+CyberSight V3 is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**.
+
+You may use, study, modify, and redistribute the software under the terms of the license. Modified versions made available over a network must comply with the corresponding-source requirements of AGPL-3.0.
+
+See the [LICENSE](LICENSE) file for the complete license terms.
+
+**SPDX-License-Identifier:** `AGPL-3.0-only`
+
+Copyright © 2026 Hanlala Ibrahim.
 
 ---
 
-\<p align="center">   \<b>CyberSight V3\</b>\<br/>   \<i>See the relationships. Understand the paths. Assess the risk.\</i>   \<br/>\<br/>   Developed by \<a href="[https://github.com/hanlalaibrahim-cn](https://github.com/hanlalaibrahim-cn)">Hanlala Ibrahim\</a>   \<br/>   \<a href="[https://github.com/hanlalaibrahim-cn/CyberSight](https://github.com/hanlalaibrahim-cn/CyberSight)">GitHub Repository\</a> \</p>
+### CyberSight V3
+
+*See the relationships. Understand the paths. Assess the risk.*
+
+Developed by [Hanlala Ibrahim](https://github.com/hanlalaibrahim-cn)
+
+[GitHub Repository](https://github.com/hanlalaibrahim-cn/CyberSight)
