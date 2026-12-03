@@ -200,14 +200,17 @@ Contributions, technical feedback, and suggestions are welcome.
 
 ## ◈ License
 
-CyberSight V3 is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**.
+CyberSight V3 is licensed under the **Apache License, Version 2.0**.
 
-You may use, study, modify, and redistribute the software under the terms of the license. Modified versions made available over a network must comply with the corresponding-source requirements of AGPL-3.0.
+Copyright © 2026 Hanlala Ibrahim.
+
+You are free to use, modify, distribute, and use this software commercially under the terms of the Apache License 2.0.
 
 See the [LICENSE](LICENSE) file for the complete license terms.
 
-**SPDX-License-Identifier:** `AGPL-3.0-only`
 
+
+**License-Identifier:** 
 Copyright © 2026 Hanlala Ibrahim.
 
 ---
